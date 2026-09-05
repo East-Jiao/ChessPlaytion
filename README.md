@@ -1,1 +1,98 @@
-# ChessPlaytion
+# 棋阁 · Chess Pavilion
+
+支持 **中国象棋 / 国际象棋 / 围棋 / 五子棋** 四种棋类的在线对弈网页（Vue 3 + Vite + Node WebSocket）。
+
+- **本地对战**：同屏轮流走子，支持悔棋
+- **AI 对战**：入门水平的内置 AI（国象/象棋两层浅搜索、五子棋威胁打分、围棋启发式），你执先手，可悔棋
+- **联机对战**：创建房间 → 4 位房间码 / 邀请链接发给朋友加入，服务器权威校验走法，断线自动重连
+- **规则完整**：将军/将死/困毙、王车易位、吃过路兵、兵升变、三次重复与五十回合和棋；围棋提子/打劫(全局同形)/自杀禁着/双停着数子（中国规则，贴 7.5 目，可标死棋）；五子棋五连判定
+- **记谱标准**：国际象棋 SAN（含 +/# 消歧）、象棋中文纵线记谱（炮二平五、馬8退7）
+- **零外部资源依赖**：国象棋子为 Wikimedia Cburnett 标准 SVG（已内置），其余全部 CSS/SVG 绘制，含合成音效
+
+## 本地运行
+
+```bash
+npm install
+npm run test:engines   # 规则引擎自测（可选）
+npm run dev            # 前端 http://localhost:5175（联机需另开 npm start）
+npm start              # 联机服务器 http://localhost:3001（开发时 /ws 已由 Vite 代理）
+```
+
+生产运行（前端 + 联机同一端口）：
+
+```bash
+npm run build
+npm start              # 打开 http://localhost:3001 即玩
+```
+
+## ★ 部署到服务器要改哪里
+
+**只需要改一个文件：[`server/config.mjs`](server/config.mjs)**
+
+```js
+export const PORT = Number(process.env.PORT || 3001)
+```
+
+- 把 `3001` 改成你想要的端口（也可以不改文件，启动时用环境变量：`PORT=80 node server/index.mjs`）
+- 然后在本机执行：
+
+```bash
+npm install
+npm run build
+# 把整个项目上传服务器后执行：
+npm start
+```
+
+- 防火墙/安全组放行该端口即可访问 `http://服务器IP:端口`。对局数据在内存中，重启服务器即清空。
+
+**如果用 Nginx 反向代理**（可选，想走 80/443 时）：
+
+```nginx
+server {
+    listen 80;
+    server_name your.domain.com;
+    location / {
+        proxy_pass http://127.0.0.1:3001;          # 与 server/config.mjs 的端口一致
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;     # WebSocket 升级（联机必需）
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+    }
+}
+```
+
+> 说明：`npm run dev` 只是本地开发用（前端 5175 + 服务器 3001 两个进程）；线上部署不需要 Vite，
+> `npm start` 会自动托管 `dist/` 静态页面并在同一端口提供 `/ws` 联机通道。
+
+## 贴图说明
+
+- `public/img/chess/` 内是已按规范命名的国象棋子贴图（`white-king.svg`、`black-pawn.svg` …共 12 枚，来源 Wikimedia Cburnett 标准棋子）。想换风格直接同名覆盖即可。
+- 若某张贴图缺失，页面会自动回退为 Unicode 棋子字形，不影响运行。
+- 象棋/围棋/五子棋的棋盘与棋子为纯 CSS/SVG 绘制，无贴图依赖。
+
+## 目录结构
+
+```
+Chess/
+├── server/
+│   ├── index.mjs          # Express 静态托管 + WebSocket 房间服务器（权威校验走法）
+│   └── config.mjs         # ★ 端口等服务器配置（部署改这里）
+├── scripts/test-engines.mjs  # 规则引擎自测（17 项断言）
+├── public/img/chess/      # 国象棋子贴图（规范命名，可同名替换）
+└── src/
+    ├── games/             # ★ 四套纯逻辑规则引擎（前端与服务器共用）
+    │   ├── xiangqi/engine.js  chess/engine.js
+    │   ├── go/engine.js       gomoku/engine.js
+    │   ├── */ai.js        # 各棋种入门 AI（仅本地 AI 模式使用）
+    │   └── registry.js
+    ├── net/client.js      # WebSocket 客户端（自动重连）
+    ├── state/store.js     # 对局状态（本地/联机统一入口）
+    ├── sound.js           # WebAudio 合成音效
+    └── components/        # 大厅 / 三种棋盘 / 侧栏 / 对局页
+```
+
+## 联机协议（简述）
+
+客户端 ↔ `ws://<host>/ws`，JSON 消息：`create / join / action（走子、停着、标死子、确认数子、认输）/ rematch / leave`；
+服务器回 `init / state（完整权威局面）/ opponent-online / toast / error`。刷新页面会携带
+`sessionStorage` 中的座位密钥自动归位，关闭页面后座位可被重新入座。
