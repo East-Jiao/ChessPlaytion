@@ -2,9 +2,12 @@
 // 对局页：顶部信息条 + 棋盘（含终局遮罩）+ 侧栏
 import { computed, onMounted } from 'vue'
 import { session, game, wsStatus, myPlayerLabel, isMyTurn, rematch, leaveToLobby, ui } from '../state/store.js'
+import { LEVELS } from '../games/ai.js'
 import BoardXiangqi from './BoardXiangqi.vue'
 import BoardChess from './BoardChess.vue'
 import BoardGo from './BoardGo.vue'
+import BoardJungle from './BoardJungle.vue'
+import BoardCheckers from './BoardCheckers.vue'
 import SidePanel from './SidePanel.vue'
 
 const boardComp = computed(() => {
@@ -13,6 +16,8 @@ const boardComp = computed(() => {
     case 'chess': return BoardChess
     case 'go':
     case 'gomoku': return BoardGo
+    case 'jungle': return BoardJungle
+    case 'checkers': return BoardCheckers
     default: return null
   }
 })
@@ -20,7 +25,14 @@ const boardProps = computed(() =>
   session.gameKey === 'go' || session.gameKey === 'gomoku' ? { gameKey: session.gameKey } : {},
 )
 
-const modeLabel = computed(() => (session.mode === 'local' ? '本地对战' : session.mode === 'ai' ? 'AI 对战' : '联机房间'))
+const modeLabel = computed(() => {
+  if (session.mode === 'local') return '本地对战'
+  if (session.mode === 'ai') {
+    const lv = LEVELS.find(l => l.key === session.level)
+    return `AI 对战 · ${lv?.name ?? session.level}`
+  }
+  return '联机房间'
+})
 
 const statusLine = computed(() => {
   const st = session.state
@@ -35,7 +47,10 @@ const statusLine = computed(() => {
 const overTitle = computed(() => {
   const st = session.state
   if (!st?.over) return ''
-  if (session.mode === 'ai') return st.winner === 1 ? '🎉 你赢了' : st.winner === 2 ? 'AI 获胜' : st.resultText
+  if (session.mode === 'ai') {
+    if (st.winner === session.seat) return '🎉 你赢了'
+    if (st.winner) return `AI（${game().players[st.winner - 1]}）获胜`
+  }
   return st.resultText
 })
 

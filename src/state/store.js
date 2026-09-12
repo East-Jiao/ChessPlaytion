@@ -11,6 +11,7 @@ export const session = reactive({
   gameKey: '',
   mode: null, // 'local' | 'ai' | 'online'
   options: {},
+  level: 'normal', // AI 难度：easy / normal / hard / master
   state: null,
   seat: 0, // 联机：1/2；本地：0
   code: '',
@@ -44,7 +45,8 @@ export const engine = () => GAMES[session.gameKey]?.engine
 export function isMyTurn() {
   if (!session.state) return false
   if (session.mode === 'ai' && ui.aiThinking) return false
-  if (session.mode === 'local' || session.mode === 'ai') return true
+  if (session.mode === 'local') return true
+  if (session.mode === 'ai') return session.state.turn === session.seat
   return engine().serverTurn(session.state) === session.seat
 }
 
@@ -74,8 +76,9 @@ export function startLocal(gameKey, options = {}) {
 
 export function startAI(gameKey, options = {}) {
   session.mode = 'ai'
+  session.level = options.level ?? 'normal'
   beginLocalGame(gameKey, options)
-  session.seat = 1 // 玩家执先手，AI 执黑
+  session.seat = 1 // 玩家执先手，AI 执后手
 }
 
 let aiTimer = 0
@@ -86,12 +89,14 @@ function scheduleAI() {
   aiTimer = setTimeout(() => {
     ui.aiThinking = false
     if (session.mode !== 'ai' || !session.state || session.state.over) return
-    const action = AI[session.gameKey]?.pickMove(session.state)
+    const action = AI[session.gameKey]?.pickMove(session.state, session.level)
     if (!action) return
     const r = engine().applyAction(session.state, action)
     if (!r.ok) return
     ui.lastLocalStates.push(session.state)
     setState(r.state)
+    // 多人棋（如跳棋 3/4/6 人）：下一个行动者仍是 AI 时继续连锁行动
+    if (session.mode === 'ai' && !r.state.over && r.state.turn !== session.seat) scheduleAI()
   }, 550 + Math.random() * 550)
 }
 
@@ -101,8 +106,8 @@ export function applyLocal(action) {
   if (!r.ok) { toast(r.error, 'error'); return false }
   ui.lastLocalStates.push(session.state)
   setState(r.state)
-  // AI 模式：轮到 AI 时自动应答
-  if (session.mode === 'ai' && !r.state.over && r.state.turn === 2) scheduleAI()
+  // AI 模式：下一个行动者是 AI 时自动应答
+  if (session.mode === 'ai' && !r.state.over && r.state.turn !== session.seat) scheduleAI()
   return true
 }
 
@@ -111,8 +116,8 @@ export function undoLocal() {
   clearTimeout(aiTimer)
   ui.aiThinking = false
   session.state = ui.lastLocalStates.pop()
-  // AI 模式：连 AI 的应手一起撤销，回到玩家行棋
-  if (session.mode === 'ai' && ui.lastLocalStates.length && session.state.turn === 1) {
+  // AI 模式：连撤所有 AI 应手，回到玩家行棋
+  while (session.mode === 'ai' && ui.lastLocalStates.length && session.state.turn !== session.seat) {
     session.state = ui.lastLocalStates.pop()
   }
   ui.selected = -1

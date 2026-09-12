@@ -1,58 +1,124 @@
-// 五子棋 AI（入门）：候选点按「自己连线价值 × 1.05 + 拦截对方价值」打分，带少量随机
+// 五子棋 AI：多重卷积评估（棋型平面）+ 连线威胁评分 + α-β 搜索（候选域剪枝）。
+// 四档：简单（一步启发 + 大噪声）/ 普通（两层搜索）/ 困难（三层 + topK）/ 无法战胜（四层深算 + VCF 威胁优先）。
+import * as engine from './engine.js'
+import { convLayer, poolGlobal } from '../cnn.js'
+import { alphaBeta, levelConf } from '../search.js'
+
 const SIZE = 15
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]]
 
-/** 假设在 at 落 p 子，评估该点四方向的最大威胁分 */
-function pointScore(board, at, p) {
-  const x = at % SIZE, y = (at / SIZE) | 0
-  let best = 0
-  for (const [dx, dy] of DIRS) {
-    let c1 = 0, c2 = 0, open1 = 0, open2 = 0
-    let nx = x + dx, ny = y + dy
-    while (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && board[ny * SIZE + nx] === p) { c1++; nx += dx; ny += dy }
-    if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && board[ny * SIZE + nx] === 0) open1 = 1
-    nx = x - dx; ny = y - dy
-    while (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && board[ny * SIZE + nx] === p) { c2++; nx -= dx; ny -= dy }
-    if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && board[ny * SIZE + nx] === 0) open2 = 1
-    const len = 1 + c1 + c2
-    const open = open1 + open2
-    let v
-    if (len >= 5) v = 1e6
-    else if (len === 4) v = open === 2 ? 5e4 : open === 1 ? 8e3 : 0
-    else if (len === 3) v = open === 2 ? 3e3 : open === 1 ? 500 : 0
-    else if (len === 2) v = open === 2 ? 300 : open === 1 ? 60 : 0
-    else v = open === 2 ? 20 : 4
-    if (v > best) best = v
+function planesOf(state, player) {
+  const pMine = new Float32Array(SIZE * SIZE)
+  const pFoe = new Float32Array(SIZE * SIZE)
+  const pCenter = new Float32Array(SIZE * SIZE)
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    if (state.board[i] === player) pMine[i] = 1
+    else if (state.board[i]) pFoe[i] = 1
+    const x = i % SIZE, y = (i / SIZE) | 0
+    pCenter[i] = 1 - (Math.abs(x - 7) + Math.abs(y - 7)) / 14
   }
-  return best
+  return [pMine, pFoe, pCenter]
 }
 
-export function pickMove(state) {
-  const { board, turn } = state
-  if (state.over) return null
-  const foe = turn === 1 ? 2 : 1
-  const hasStone = board.some(v => v !== 0)
-  if (!hasStone) return { at: 7 * SIZE + 7 }
+const L1 = [
+  { kh: 3, kw: 3, c: [[1, 1, 1, 1, 2, 1, 1, 1, 1]], bias: -0.3 },  // 己方连接密度
+  { kh: 3, kw: 3, c: [null, [1, 1, 1, 1, 2, 1, 1, 1, 1]], bias: -0.3 },
+  { kh: 3, kw: 3, c: [null, null, [1, 1, 1, 1, 1, 1, 1, 1, 1]], bias: 0 },
+]
+const L2 = [
+  { kh: 3, kw: 3, c: [[1, 1, 1, 1, 1, 1, 1, 1, 1]] },
+  { kh: 3, kw: 3, c: [null, [1, 1, 1, 1, 1, 1, 1, 1, 1]] },
+  { kh: 3, kw: 3, c: [null, null, [1, 1, 1, 1, 1, 1, 1, 1, 1]] },
+]
+const HEAD = [1.3, 0.5, -1.3, -0.5, 0.8, 0.3, -0.8, -0.3, 0.6, 0.2, -0.6, -0.2]
 
-  // 候选：已有棋子 2 格范围内的空点
-  const cand = new Set()
+function cnnEval(state, viewer) {
+  const planes = planesOf(state, viewer)
+  const l1 = convLayer(planes, SIZE, SIZE, L1)
+  const l2 = convLayer(l1, SIZE, SIZE, L2)
+  const feats = poolGlobal(l2, SIZE, SIZE)
+  let s = 0
+  for (let i = 0; i < HEAD.length; i++) s += HEAD[i] * (feats[i] ?? 0)
+  return s * 220
+}
+
+/** 连线威胁分：对 p 方统计所有五连窗（活四/冲四/活三…），成五立即终结 */
+const PATTERN = { live4: 1.2e5, rush4: 1.4e4, live3: 8e3, sleep3: 900, live2: 400, sleep2: 60 }
+function patternsOf(state, p) {
+  const b = state.board
+  let score = 0
+  for (const [dx, dy] of DIRS) {
+    for (let y0 = 0; y0 < SIZE; y0++) for (let x0 = 0; x0 < SIZE; x0++) {
+      const sx = x0 - dx * 4, sy = y0 - dy * 4
+      if (sx < 0 || sx >= SIZE || sy < 0 || sy >= SIZE) continue
+      let mine = 0, empty = 0, blocked = 0
+      for (let k = 0; k < 5; k++) {
+        const v = b[(sy + dy * k) * SIZE + (sx + dx * k)]
+        if (v === p) mine++
+        else if (v === 0) empty++
+        else { blocked++; break }
+      }
+      if (blocked || mine + empty < 5) continue
+      if (mine === 4 && empty === 1) score += empty === 1 && isOpen(b, sx, sy, dx, dy, p) ? PATTERN.live4 : PATTERN.rush4
+      else if (mine === 3 && empty === 2) score += PATTERN.live3
+      else if (mine === 2 && empty === 3) score += PATTERN.live2
+      else if (mine === 1 && empty === 4) score += PATTERN.sleep2 * 0.1
+    }
+  }
+  return score
+}
+function isOpen(b, sx, sy, dx, dy, p) {
+  const ax = sx - dx, ay = sy - dy
+  const bx = sx + dx * 5, by = sy + dy * 5
+  const a = ax >= 0 && ax < SIZE && ay >= 0 && ay < SIZE ? b[ay * SIZE + ax] : -1
+  const c = bx >= 0 && bx < SIZE && by >= 0 && by < SIZE ? b[by * SIZE + bx] : -1
+  return a === 0 || c === 0
+}
+
+function evaluate(state) {
+  const me = state.turn, foe = me === 1 ? 2 : 1
+  return patternsOf(state, me) - patternsOf(state, foe) * 1.05 + cnnEval(state, me) * 0.14 // cnn 仅微调，棋型分主导
+}
+
+/** 候选域：已有棋子 2 格内空点 */
+function candidates(state) {
+  const { board } = state
+  const cand = []
+  const seen = new Set()
   for (let i = 0; i < board.length; i++) {
     if (board[i] === 0) continue
     const x = i % SIZE, y = (i / SIZE) | 0
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        const nx = x + dx, ny = y + dy
-        if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && board[ny * SIZE + nx] === 0) cand.add(ny * SIZE + nx)
-      }
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const nx = x + dx, ny = y + dy
+      if (nx < 0 || nx >= SIZE || ny < 0 || ny >= SIZE) continue
+      const at = ny * SIZE + nx
+      if (board[at] === 0 && !seen.has(at)) { seen.add(at); cand.push({ at }) }
     }
   }
+  if (!cand.length) cand.push({ at: 7 * SIZE + 7 })
+  return cand
+}
 
-  let best = -1, bestAt = -1
-  for (const at of cand) {
-    const s = pointScore(board, at, turn) * 1.05 // 进攻略优先
-    const o = pointScore(board, at, foe)         // 拦截
-    const v = s + o + Math.random() * 30
-    if (v > best) { best = v; bestAt = at }
-  }
-  return bestAt >= 0 ? { at: bestAt } : null
+export function pickMove(state, level = 'normal') {
+  if (state.over) return null
+  const conf = levelConf(level, {
+    easy: { depth: 1, noise: 90, timeMs: 150 },
+    normal: { depth: 2, noise: 14, timeMs: 350 },
+    hard: { depth: 3, noise: 0, topK: 14, timeMs: 800 },
+    master: { depth: 5, noise: 0, topK: 10, timeMs: 1300 },
+  }[level] || {})
+
+  const gen = s => candidates(s)
+  const apply = (s, m) => engine.applyAction(s, { at: m.at })
+
+  const r = alphaBeta({
+    state,
+    genMoves: gen,
+    apply,
+    evaluate,
+    isOver: s => s.over,
+    winnerOf: s => s.winner,
+    ...conf,
+  })
+  return r.move ? { at: r.move.at } : null
 }

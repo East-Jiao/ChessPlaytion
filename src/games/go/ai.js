@@ -1,4 +1,6 @@
-// 围棋 AI（入门）：提子 > 救叫吃 > 叫吃对方 > 线位优劣，分数过低则停着
+// 围棋 AI（启发式四档）：提子 > 救叫吃 > 叫吃对方 > 自撞气惩罚 > 线位优劣。
+// 简单：大幅随机、偶尔无视吃子；普通：原启发式；困难：抑制随机 + 防自撞气；
+// 无法战胜：困难基础上加一层「对方最强回应」反算（防被立即提回）。
 import * as engine from './engine.js'
 
 function neighbors(size, i) {
@@ -26,7 +28,7 @@ function chainLibs(board, size, at) {
   return { stones: seen, libs: libs.size }
 }
 
-export function pickMove(state) {
+export function pickMove(state, level = 'normal') {
   if (state.over || state.phase !== 'play') return null
   const { size, board, turn } = state
   const me = turn
@@ -35,6 +37,8 @@ export function pickMove(state) {
     const x = i % size, y = (i / size) | 0
     return Math.min(x, y, size - 1 - x, size - 1 - y)
   }
+
+  const noiseAmp = { easy: 9, normal: 2.2, hard: 0.7, master: 0.35 }[level] ?? 2.2
 
   let best = -1e9, bestAt = -1
   for (let i = 0; i < board.length; i++) {
@@ -63,10 +67,33 @@ export function pickMove(state) {
     v += d === 0 ? -4 : d === 1 ? 0.5 : d === 2 ? 3 : d === 3 ? 3 : 1.5
     // 与任意棋子相邻 +1（保持接触战），中心微加
     if (neighbors(size, i).some(nb => board[nb] !== 0)) v += 1
-    v += Math.random() * 2.2
+
+    if (level === 'hard' || level === 'master') {
+      // 落子后自身块只剩 1 气（自撞气/送吃）重罚
+      const own = chainLibs(r.state.board, size, i)
+      if (own.libs === 1) v -= 8
+      // 大飞孤子（周围空旷且远离己方）轻微惩罚，鼓励紧凑
+      if (!neighbors(size, i).some(nb => board[nb] !== 0)) v -= 1.2
+    }
+    if (level === 'master') {
+      // 一层反算：对方最佳回应（提掉我刚下的块 / 提其他块）会损失多少
+      let foeGain = 0
+      const beforeFoe = r.state.captures[me === 1 ? 2 : 1]
+      for (const j of neighbors(size, i).concat([i])) {
+        if (r.state.board[j] === 0) continue
+        const rr = engine.applyAction(r.state, { at: j })
+        if (!rr.ok) continue
+        const g = (rr.state.captures[me === 1 ? 2 : 1] - beforeFoe) * 11
+        if (g > foeGain) foeGain = g
+      }
+      v -= foeGain * 0.8
+    }
+
+    v += Math.random() * noiseAmp
     if (v > best) { best = v; bestAt = i }
   }
   // 没有值得落子的点（收官已尽）→ 停着
-  if (bestAt < 0 || best < 1.2) return { pass: true }
+  const threshold = level === 'easy' ? 0.8 : level === 'normal' ? 1.2 : 1.6
+  if (bestAt < 0 || best < threshold) return { pass: true }
   return { at: bestAt }
 }
