@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { session, ui, game, engine, myPlayerLabel, ready, isMyTurn, undoLocal, sendAction, rematch, toast } from '../state/store.js'
+import { session, ui, game, engine, myPlayerLabel, ready, canRematch, isMyTurn, undoLocal, sendAction, rematch, toast } from '../state/store.js'
 
 const state = computed(()=>session.state)
 const online = computed(()=>session.mode==='online')
@@ -50,7 +50,7 @@ function confirmAction() {
       <div><b>房间 {{session.code}}</b><button @click="invite">复制邀请链接</button></div>
       <p v-for="(on,i) in session.seats" :key="i">
         <span>{{game().players[i]}} {{i+1===session.seat?'· 我':''}}</span>
-        <span>{{on?'已就位':'等待加入'}}</span>
+        <span>{{!state.over && state.retired?.includes(i+1)?'已认输':on?'已就位':'等待加入'}}</span>
       </p>
     </section>
     <section v-if="isGo">
@@ -82,7 +82,7 @@ function confirmAction() {
       </template>
       <button v-if="isGo && state.phase==='play'" class="btn" :disabled="!isMyTurn()" @click="sendAction({pass:true})">停着</button>
       <button v-if="!online && !state.over" class="btn" :disabled="!ui.lastLocalStates.length" @click="undoLocal">悔棋</button>
-      <button class="btn" :disabled="!ready()||voted" @click="online || state.over ? rematch() : promptAction('restart')">
+      <button class="btn" :disabled="!canRematch()||voted" @click="online || state.over ? rematch() : promptAction('restart')">
         {{state.over?'再来一局':online?'投票重开':'重开'}}
       </button>
       <button v-if="!state.over && !state.retired?.includes(session.seat)" class="btn danger" :disabled="!ready()||ui.aiThinking" @click="promptAction('resign')">认输</button>

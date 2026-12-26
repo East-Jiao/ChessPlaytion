@@ -1,5 +1,5 @@
 import { reactive, toRaw } from 'vue'
-import { GAMES } from '../games/registry.js'
+import { GAMES, playersReady } from '../games/registry.js'
 import { AI } from '../games/ai.js'
 import { connect, send, disconnect, wsStatus } from '../net/client.js'
 import { play } from '../sound.js'
@@ -26,7 +26,8 @@ export const game = () => GAMES[session.gameKey]
 export const engine = () => game()?.engine
 export const myPlayerLabel = () => game()?.players[session.seat - 1] ?? ''
 export const ready = () => session.mode !== 'online' ||
-  (wsStatus.value === 'on' && session.seats.length > 0 && session.seats.every(Boolean))
+  (wsStatus.value === 'on' && playersReady(session.seats, session.state))
+export const canRematch = () => ready() && session.seats.every(Boolean)
 
 export function isMyTurn() {
   const st = session.state
@@ -124,7 +125,7 @@ export function sendAction(action) {
 }
 export function rematch() {
   if (session.mode === 'online') {
-    if (ready()) send({type:'rematch',revision:session.revision})
+    if (canRematch()) send({type:'rematch',revision:session.revision})
   } else begin(session.gameKey,session.options,session.mode)
 }
 

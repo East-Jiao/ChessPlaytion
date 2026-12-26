@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
-import { GAMES } from '../src/games/registry.js'
+import { GAMES, playersReady } from '../src/games/registry.js'
 import { ROOM_TTL_MS } from './config.mjs'
 
 const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -88,14 +88,16 @@ export function attachRooms(server, {ttl = ROOM_TTL_MS, interval = 30000} = {}) 
             return fail('座位已失效，请重新加入')
           return enter(r,msg.seat-1,true)
         }
-        const index = r.seats.indexOf(null)
+        const index = r.seats.findIndex((p,i) =>
+          !p && (r.state.over || !r.state.retired?.includes(i+1)))
         if (index < 0) return fail('房间已满或正在等待断线玩家')
         return enter(r,index)
       }
       if (room.seats[seat-1]?.ws !== ws) return fail('座位已失效')
-      if (!room.seats.every(online)) return fail('等待所有玩家就位')
+      if (!playersReady(room.seats.map(online), room.state)) return fail('等待所有玩家就位')
       if (msg.revision !== room.revision) return fail('棋局已更新，请重新操作')
       if (msg.type === 'rematch') {
+        if (!room.seats.every(online)) return fail('重新开局需要所有座位就绪')
         room.votes.add(seat)
         if (room.votes.size !== room.seats.length)
           return broadcast(room,{type:'presence',...presence(room)})

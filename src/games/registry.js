@@ -49,3 +49,9 @@ export const GAMES = {
 }
 
 export const GAME_KEYS = Object.keys(GAMES)
+
+// 本局已认输的队伍可以离开。重开时仍需所有座位有人。
+export function playersReady(seats, state) {
+  return seats.length > 0 && seats.every((connected, index) =>
+    connected || (!state.over && state.retired?.includes(index + 1)))
+}

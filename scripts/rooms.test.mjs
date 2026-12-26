@@ -83,6 +83,33 @@ test('双人房越权拒绝、投票重开、认输、离开与补位',async t=>
   await left
   assert.equal((await c.send({type:'join',code})).seat,1)
 })
+test('飞行棋认输玩家离开后其余队可继续，结束后新玩家方能补位重开',async t=>{
+  const open=await setup(t)
+  const [a,b,c,d]=await Promise.all(Array.from({length:4},open))
+  const {code}=await a.send({type:'create',game:'flight',options:{count:3}})
+  const join={type:'join',code}
+  await b.send(join)
+  await c.send(join)
+  const resign={type:'action',action:{resign:true},revision:0}
+  const first=await a.send(resign,'state')
+  assert.equal(first.state.turn,2)
+  const left=b.read('presence',m=>!m.seats[0])
+  a.ws.send(JSON.stringify({type:'leave'}))
+  await left
+  await d.send(join,'error')
+  await b.send({type:'rematch',revision:1},'error')
+  const moved=await b.send({type:'action',action:{roll:true},revision:1},'state')
+  assert.equal(moved.revision,2)
+  const end=await b.send({...resign,revision:2},'state')
+  assert.equal(end.state.winner,3)
+  assert.equal((await d.send(join)).seat,1)
+  const again={type:'rematch',revision:3}
+  await b.send(again,'presence')
+  await c.send(again,'presence')
+  const fresh=await d.send(again,'state')
+  assert.deepEqual(fresh.state.retired,[])
+  assert.equal(fresh.state.turn,1)
+})
 test('无人临时房自动过期',async t=>{
   const open=await setup(t,{ttl:40,interval:25})
   const a=await open()
