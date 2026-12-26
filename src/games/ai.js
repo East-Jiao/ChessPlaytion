@@ -1,3 +1,4 @@
+import { pickMove as flightAI } from './flight/ai.js'
 import { pickMove as gomokuAI } from './gomoku/ai.js'
 import { pickMove as goAI } from './go/ai.js'
 import { pickMove as chessAI } from './chess/ai.js'
@@ -10,6 +11,7 @@ export const LEVELS = [
 ]
 
 export const AI = {
+  flight: { pickMove: flightAI },
   gomoku: { pickMove: gomokuAI },
   go: { pickMove: goAI },
   chess: { pickMove: chessAI },

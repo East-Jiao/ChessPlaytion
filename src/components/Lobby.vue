@@ -5,6 +5,7 @@ import { LEVELS } from '../games/ai.js'
 import { startLocal, startAI, createRoom, joinRoom } from '../state/store.js'
 
 const selected = ref(GAME_KEYS[0])
+const count = ref(2)
 const goSize = ref(19)
 const aiLevel = ref('normal')
 const joinCode = ref('')
@@ -12,6 +13,7 @@ const joinError = ref('')
 
 function currentOptions() {
   if (selected.value === 'go') return { size: goSize.value }
+  if (selected.value === 'flight') return { count: count.value }
   return {}
 }
 function play() {
@@ -63,6 +65,9 @@ function join() {
         <span class="lab">棋盘</span>
         <button v-for="s in [19, 13, 9]" :key="s" class="btn size" :class="{ on: goSize === s }" @click="goSize = s">
           {{ s }} 路</button>
+      </div>
+      <div class="opts" v-if="selected === 'flight'">
+        <button v-for="n in [2,3,4]" :key="n" class="btn size" :class="{on:count===n}" @click="count=n">{{n}} 人</button>
       </div>
       <div class="actions">
         <div class="vs-row">

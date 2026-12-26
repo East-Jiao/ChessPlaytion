@@ -157,6 +157,10 @@ const gomoku = GAMES.gomoku.engine
       const s = engine.createState(key === 'go' ? goState : {})
       const a = AI[key].pickMove(s, level)
       ok(a !== null && a !== undefined, `AI ${key}/${level} 有应手`)
+      if (key === 'flight') {
+        ok(engine.applyAction(s, a).ok, `AI flight/${level} 掷骰合法`)
+        continue
+      }
       if (key === 'go') {
         ok(a && (a.pass || s.board[a.at] === 0), `AI go/${level} 落点合法`)
         continue

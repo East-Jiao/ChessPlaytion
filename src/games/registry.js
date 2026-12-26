@@ -1,4 +1,5 @@
 // 棋种注册表：前端与 Node 服务器共用（纯 ESM，无 DOM/Vue 依赖）
+import * as flight from './flight/engine.js'
 import * as gomoku from './gomoku/engine.js'
 import * as go from './go/engine.js'
 import * as chess from './chess/engine.js'
@@ -40,6 +41,10 @@ export const GAMES = {
     engine: gomoku,
     players: ['黑方', '白方'],
     sizes: null,
+  },
+  flight: {
+    key: 'flight', name: '飞行棋', en: 'Aeroplane', desc: '掷骰启航，四机归队',
+    engine: flight, players: flight.NAMES, sizes: null,
   },
 }
 

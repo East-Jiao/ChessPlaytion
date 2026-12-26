@@ -5,6 +5,7 @@ import { session, game, wsStatus, myPlayerLabel, isMyTurn, rematch, leaveToLobby
 import { LEVELS } from '../games/ai.js'
 import BoardXiangqi from './BoardXiangqi.vue'
 import BoardChess from './BoardChess.vue'
+import BoardFlight from './BoardFlight.vue'
 import BoardGo from './BoardGo.vue'
 import SidePanel from './SidePanel.vue'
 
@@ -12,6 +13,7 @@ const boardComp = computed(() => {
   switch (session.gameKey) {
     case 'xiangqi': return BoardXiangqi
     case 'chess': return BoardChess
+    case 'flight': return BoardFlight
     case 'go':
     case 'gomoku': return BoardGo
     default: return null
