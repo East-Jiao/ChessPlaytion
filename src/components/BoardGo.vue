@@ -12,7 +12,6 @@ const isGo = computed(() => props.gameKey === 'go')
 
 const canAct = computed(() => {
   if (!state.value || state.value.over) return false
-  if (isGo.value && state.value.phase === 'mark') return true // 数子阶段双方都能标死子
   return session.mode === 'local' || isMyTurn()
 })
 
@@ -133,7 +132,7 @@ const winSet = computed(() => new Set(state.value.winLine ?? []))
   padding: 3px;
   box-shadow: 0 26px 60px -26px rgba(0, 0, 0, 0.85), inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
-.grid { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.grid { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .point {
   position: absolute;

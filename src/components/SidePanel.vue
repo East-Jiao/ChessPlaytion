@@ -84,15 +84,15 @@ function copyLink() {
     </div>
 
     <!-- 被吃子 -->
-    <div v-if="hasCaptures && (state.captured[1].length || state.captured[2].length)" class="sec">
+    <div v-if="hasCaptures && (state.captured[2].length || state.captured[1].length)" class="sec">
       <h3>被吃棋子</h3>
-      <div class="caps" v-if="state.captured[2].length">
-        <span class="who">{{ game().players[0] }}吃</span>
-        <span v-for="(p, k) in state.captured[2]" :key="'a' + k" class="cap-chip">{{ capText(p) }}</span>
-      </div>
       <div class="caps" v-if="state.captured[1].length">
+        <span class="who">{{ game().players[0] }}吃</span>
+        <span v-for="(p, k) in state.captured[1]" :key="'a' + k" class="cap-chip">{{ capText(p) }}</span>
+      </div>
+      <div class="caps" v-if="state.captured[2].length">
         <span class="who">{{ game().players[1] }}吃</span>
-        <span v-for="(p, k) in state.captured[1]" :key="'b' + k" class="cap-chip">{{ capText(p) }}</span>
+        <span v-for="(p, k) in state.captured[2]" :key="'b' + k" class="cap-chip">{{ capText(p) }}</span>
       </div>
     </div>
 
@@ -112,7 +112,8 @@ function copyLink() {
     <div class="ops">
       <button v-if="session.mode === 'local' || session.mode === 'ai'" class="btn" :disabled="!canUndo" @click="undoLocal">悔棋</button>
       <button v-if="isGo && state.phase === 'play' && !state.over" class="btn" :disabled="session.mode === 'online' && !isMyTurn()" @click="sendAction({ pass: true })">停着</button>
-      <button v-if="isGo && state.phase === 'mark'" class="btn primary" @click="sendAction({ confirm: true })">确认数子</button>
+      <button v-if="isGo && state.phase === 'mark'" class="btn primary" :disabled="!isMyTurn()" @click="sendAction({ confirm: true })">{{ state.confirmed ? '同意结算' : '确认数子' }}</button>
+      <button v-if="isGo && state.phase === 'mark'" class="btn" :disabled="!isMyTurn()" @click="sendAction({ resume: true })">继续对弈</button>
       <button v-if="!state.over" class="btn danger" @click="sendAction({ resign: true })">认输</button>
       <button class="btn" @click="rematch">{{ state.over ? '再来一局' : '重开' }}</button>
       <button class="btn" @click="leaveToLobby">返回大厅</button>

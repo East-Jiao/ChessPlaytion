@@ -50,13 +50,13 @@ export function applyAction(state, move) {
   }
   if (state.over) return { ok: false, error: '对局已结束' }
   const at = move.at
-  if (!(at >= 0 && at < CELLS) || state.board[at] !== 0) return { ok: false, error: '此处不能落子' }
+  if (!Number.isInteger(at) || !(at >= 0 && at < CELLS) || state.board[at] !== 0) return { ok: false, error: '此处不能落子' }
   const board = state.board.slice()
   board[at] = state.turn
   const moves = [...state.moves, `${state.turn === 1 ? '黑' : '白'} ${coordName(at)}`]
   const winLine = winLineAt(board, at, state.turn)
   if (winLine) {
-    return { ok: true, state: { ...state, board, moves, lastMove: at, winLine, over: true, winner: state.turn, resultText: `${state.turn === 1 ? '黑' : '白'}方五连胜` } }
+    return { ok: true, state: { ...state, board, moves, lastMove: at, winLine, turn: 3 - state.turn, over: true, winner: state.turn, resultText: `${state.turn === 1 ? '黑' : '白'}方五连胜` } }
   }
   if (moves.length >= CELLS) {
     return { ok: true, state: { ...state, board, moves, lastMove: at, over: true, winner: 0, resultText: '棋盘已满，平局' } }

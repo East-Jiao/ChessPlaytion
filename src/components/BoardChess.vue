@@ -72,7 +72,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
       :style="coordStyle(i - 1)"
       @click="select(i - 1)"
     >
-      <span v-if="i <= 8" class="rank-label">{{ showRanks[i - 1] }}</span>
+      <span v-if="i === 1" class="rank-label">{{ showRanks[0] }}</span>
       <span v-if="(i - 1) % 8 === 0 && i > 8" class="rank-label">{{ showRanks[(i - 1) / 8] }}</span>
       <span v-if="i > 56" class="file-label">{{ showFiles[(i - 1) % 8] }}</span>
     </div>

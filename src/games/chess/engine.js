@@ -203,7 +203,10 @@ export function allLegalMoves(state, player = state.turn) {
     const p = state.board[i]
     if (!p || p[0] !== side) continue
     for (const m of pseudoMoves(state, i)) {
-      if (legalAfter(state, m, m.flag === 'promo' ? 'q' : undefined, player)) out.push(m)
+      if (!legalAfter(state, m, m.flag === 'promo' ? 'q' : undefined, player)) continue
+      if (m.flag === 'promo') {
+        for (const promo of ['q', 'r', 'b', 'n']) out.push({ ...m, promo })
+      } else out.push(m)
     }
   }
   return out
@@ -223,7 +226,7 @@ export function legalMovesFrom(state, from) {
   const p = state.board[from]
   if (!p || state.over || playerOf(p[0]) !== state.turn) return []
   const player = playerOf(p[0])
-  return pseudoMoves(state, from).filter(m => legalAfter(state, m, 'q', player))
+  return pseudoMoves(state, from).filter(m => legalAfter(state, m, m.flag === 'promo' ? 'q' : undefined, player))
 }
 
 export function serverTurn(state) { return state.turn }
@@ -258,13 +261,15 @@ function sanFor(state, move, promo) {
 
 function insufficient(board) {
   const minors = []
-  for (const p of board) {
+  const colors = new Set()
+  for (const [i, p] of board.entries()) {
+    if (p?.[1] === 'B') colors.add((i + (i >> 3)) % 2)
     if (!p) continue
     if (p[1] === 'K') continue
     if (p[1] === 'N' || p[1] === 'B') minors.push(p)
     else return false
   }
-  return minors.length <= 1
+  return minors.length <= 1 || (colors.size === 1 && minors.every(p => p[1] === 'B'))
 }
 
 /** 走子：move = { from, to, promo? } */
@@ -277,6 +282,7 @@ export function applyAction(state, action) {
   if (state.over) return { ok: false, error: '对局已结束' }
 
   const { from, to } = action
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return { ok: false, error: '坐标无效' }
   const p = state.board[from]
   if (!p) return { ok: false, error: '起始格没有棋子' }
   const player = state.turn
@@ -286,6 +292,7 @@ export function applyAction(state, action) {
   const isPromo = p[1] === 'P' && (((to / 8) | 0) === 0 || ((to / 8) | 0) === 7)
   // 非升变行忽略调用方误传的 promo
   const promo = isPromo ? (action.promo ?? 'q') : undefined
+  if (isPromo && !['q', 'r', 'b', 'n'].includes(promo)) return { ok: false, error: '升变棋子无效' }
   if (!legalAfter(state, pseudo, promo, player)) return { ok: false, error: '走后会被将军，不能走' }
 
   const san0 = sanFor(state, pseudo, promo)
@@ -323,13 +330,14 @@ export function applyAction(state, action) {
     captured, moves,
     turn: nextTurn,
     lastMove: { from, to },
+    lastCaptures: info.capturedPiece ? [info.capturedAt] : [],
     statusText: enemyInCheck ? (replyMoves.length === 0 ? '将死' : '将军') : '',
   }
 
   // 终局判定
   if (replyMoves.length === 0) {
     if (enemyInCheck) {
-      next = { ...next, over: true, winner: player, resultText: `${player === 1 ? '白' : '黑'}方将死`, statusText: '将死' }
+      next = { ...next, over: true, winner: player, resultText: `${player === 1 ? '白' : '黑'}方将死对方，获胜`, statusText: '将死' }
     } else {
       next = { ...next, over: true, winner: 0, resultText: '逼和（无子可动）', statusText: '' }
     }
@@ -338,7 +346,7 @@ export function applyAction(state, action) {
   } else if (halfmove >= 100) {
     next = { ...next, over: true, winner: 0, resultText: '五十回合无吃子无进兵，和棋', statusText: '' }
   } else {
-    const key = positionKey(board, nextTurn, castling, ep)
+    const key = positionKey(board, nextTurn, castling, replyMoves.some(m => m.flag === 'ep') ? ep : -1)
     const counts = { ...state.posCounts, [key]: (state.posCounts[key] ?? 0) + 1 }
     next = { ...next, posCounts: counts }
     if (counts[key] >= 3) next = { ...next, over: true, winner: 0, resultText: '三次重复局面，和棋', statusText: '' }

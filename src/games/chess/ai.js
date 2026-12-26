@@ -69,7 +69,7 @@ function evaluate(state) {
     if (!p) continue
     const mine = (p[0] === 'w' ? 1 : 2) === me
     const v = VAL[p[1]] ?? 0
-    const t = PST[p[1]]?.[mine ? 63 - i : i] ?? 0 // 黑方镜像
+    const t = PST[p[1]]?.[p[0] === 'w' ? i : i ^ 56] ?? 0 // 黑方镜像
     mat += mine ? v : -v
     pst += mine ? t : -t
   }
@@ -84,13 +84,10 @@ export function pickMove(state, level = 'normal') {
     hard: { depth: 3, noise: 0, topK: 18, timeMs: 900 },
   }[level] || {})
 
-  const gen = s => engine.allLegalMoves(s, s.turn)
-  const apply = (s, m) => engine.applyAction(s, { from: m.from, to: m.to, promo: m.flag === 'promo' ? 'q' : undefined })
-
   const r = alphaBeta({
     state,
     genMoves: s => engine.allLegalMoves(s, s.turn),
-    apply: (s, m) => engine.applyAction(s, { from: m.from, to: m.to, promo: m.flag === 'promo' ? 'q' : undefined }),
+    apply: (s, m) => engine.applyAction(s, { from: m.from, to: m.to, promo: m.promo }),
     evaluate,
     isOver: s => s.over,
     winnerOf: s => s.winner,
@@ -102,7 +99,5 @@ export function pickMove(state, level = 'normal') {
     ...conf,
   })
   if (!r.move) return null
-  // 升变：默认升后（引擎 target flag 标记 promo 的走法）
-  const promo = r.move.flag === 'promo' ? 'q' : undefined
-  return { from: r.move.from, to: r.move.to, promo }
+  return { from: r.move.from, to: r.move.to, promo: r.move.promo }
 }

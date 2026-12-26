@@ -106,7 +106,13 @@ export function pickMove(state, level = 'normal') {
     hard: { depth: 3, noise: 0, topK: 14, timeMs: 800 },
   }[level] || {})
 
+  // 先取胜，再封住对手的成五点，避免限时搜索提前退出漏掉唯一防点。
   const gen = s => candidates(s)
+  const moves = gen(state)
+  for (const turn of [state.turn, 3 - state.turn]) {
+    const forced = moves.find(m => engine.applyAction({ ...state, turn }, m).state?.winner === turn)
+    if (forced) return forced
+  }
   const apply = (s, m) => engine.applyAction(s, { at: m.at })
 
   const r = alphaBeta({

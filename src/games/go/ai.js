@@ -28,7 +28,8 @@ function chainLibs(board, size, at) {
 }
 
 export function pickMove(state, level = 'normal') {
-  if (state.over || state.phase !== 'play') return null
+  if (state.over) return null
+  if (state.phase === 'mark') return { confirm: true }
   const { size, board, turn } = state
   const me = turn
   const beforeCaps = state.captures[me]
@@ -42,6 +43,7 @@ export function pickMove(state, level = 'normal') {
   let best = -1e9, bestAt = -1
   for (let i = 0; i < board.length; i++) {
     if (board[i] !== 0) continue
+    if (neighbors(size, i).every(nb => board[nb] === me)) continue
     const r = engine.applyAction(state, { at: i })
     if (!r.ok) continue
     let v = (r.state.captures[me] - beforeCaps) * 14 // 提子
@@ -56,7 +58,7 @@ export function pickMove(state, level = 'normal') {
         }
       }
       // 叫吃对方块（落子后对方 1 气）
-      if (board[nb] !== 0 && board[nb] !== me) {
+      if (r.state.board[nb] === 3 - me) {
         const after = chainLibs(r.state.board, size, nb)
         if (after.libs === 1) v += 5
       }
