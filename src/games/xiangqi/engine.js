@@ -62,7 +62,6 @@ function kingsFacing(board) {
 /** (x,y) 是否被 by 方攻击（用于将军检测） */
 function attacked(board, x, y, by) {
   const s = by === 1 ? 'r' : 'b'
-  const target = s // 攻击方棋子颜色
   const at = (ax, ay) => (inB(ax, ay) ? board[ay * W + ax] : undefined)
   // 车 / 将帅照面（将吃将）
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -245,7 +244,7 @@ function notation(state, move) {
   const tx = move.to % W, ty = (move.to / W) | 0
   const fileNum = fx => (s === 'r' ? CN[8 - fx] : String(fx + 1))
   const num = n => (s === 'r' ? CN[n - 1] : String(n))
-  const dirWord = ty < y ? '进' : ty > y ? '退' : '平'
+  const dirWord = ty === y ? '平' : (ty - y) * fwd(s) > 0 ? '进' : '退'
 
   // 同列同种棋子 → 前/后（/中）消歧
   const sameFile = []
@@ -284,6 +283,7 @@ export function applyAction(state, action) {
   if (state.over) return { ok: false, error: '对局已结束' }
 
   const { from, to } = action
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return { ok: false, error: '坐标无效' }
   if (!(from >= 0 && from < CELLS) || !(to >= 0 && to < CELLS)) return { ok: false, error: '坐标越界' }
   const p = state.board[from]
   if (!p) return { ok: false, error: '起点没有棋子' }
@@ -313,10 +313,11 @@ export function applyAction(state, action) {
     moves,
     turn: nextTurn,
     lastMove: { from, to },
+    lastCaptures: capturedPiece ? [to] : [],
     statusText: checked ? (replyMoves.length === 0 ? '绝杀' : '将军') : '',
   }
   if (replyMoves.length === 0) {
-    if (checked) next = { ...next, over: true, winner: player, resultText: `${player === 1 ? '红' : '黑'}方将死`, statusText: '绝杀' }
+    if (checked) next = { ...next, over: true, winner: player, resultText: `${player === 1 ? '红' : '黑'}方将死对方，获胜`, statusText: '绝杀' }
     else next = { ...next, over: true, winner: player, resultText: `${nextTurn === 1 ? '红' : '黑'}方困毙（无子可动判负）`, statusText: '' }
   }
   return { ok: true, state: next }

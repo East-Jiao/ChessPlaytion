@@ -1,9 +1,10 @@
 <script setup>
-// 国际象棋棋盘：优先使用 /img/chess/*.svg 贴图（Cburnett 标准），缺图自动回退 Unicode 字形
+// 国际象棋棋盘：使用本地双色 SVG 棋子，缺图自动回退 Unicode 字形
 import { computed, ref } from 'vue'
 import { session, ui, isMyTurn, sendAction } from '../state/store.js'
 import { GAMES } from '../games/registry.js'
 
+const base = import.meta.env.BASE_URL
 const state = computed(() => session.state)
 const canAct = computed(() => !state.value.over && (session.mode === 'local' || isMyTurn()))
 
@@ -13,7 +14,7 @@ const GLYPH = {
   bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟',
 }
 const broken = ref(new Set())
-function imgSrc(p) { return `/img/chess/${p[0] === 'w' ? 'white' : 'black'}-${PIECE_NAME[p[1]]}.svg` }
+function imgSrc(p) { return `${import.meta.env.BASE_URL}img/chess/${p[0] === 'w' ? 'white' : 'black'}-${PIECE_NAME[p[1]]}.svg` }
 function onImgError(p) { broken.value.add(p) }
 
 const FILES = 'abcdefgh'
@@ -72,7 +73,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
       :style="coordStyle(i - 1)"
       @click="select(i - 1)"
     >
-      <span v-if="i <= 8" class="rank-label">{{ showRanks[i - 1] }}</span>
+      <span v-if="i === 1" class="rank-label">{{ showRanks[0] }}</span>
       <span v-if="(i - 1) % 8 === 0 && i > 8" class="rank-label">{{ showRanks[(i - 1) / 8] }}</span>
       <span v-if="i > 56" class="file-label">{{ showFiles[(i - 1) % 8] }}</span>
     </div>
@@ -85,7 +86,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
     <div
       v-for="i in 64" :key="'pc' + i"
       v-show="state.board[i - 1]"
-      class="piece" :class="{ sel: ui.selected === i - 1 }"
+      class="piece" :class="{ landed:state.lastMove?.to === i-1, sel: ui.selected === i - 1 }"
       :style="coordStyle(i - 1)"
       @click="select(i - 1)"
     >
@@ -103,7 +104,6 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
       v-for="t in ui.targets" :key="'t' + t.to"
       class="target" :class="{ cap: t.capture }"
       :style="coordStyle(t.to)"
-      @click="select(t.to)"
     />
 
     <!-- 升变选择 -->
@@ -114,7 +114,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
           <button v-for="o in PROMOS" :key="o.p" class="opt" @click="choosePromo(o.p)">
             <img
               v-if="!brokenPromo[o.p]"
-              :src="`/img/chess/${state.turn === 1 ? 'white' : 'black'}-${PIECE_NAME[o.p.toUpperCase()]}.svg`"
+              :src="`${base}img/chess/${state.turn === 1 ? 'white' : 'black'}-${PIECE_NAME[o.p.toUpperCase()]}.svg`"
               :alt="o.label"
               @error="onPromoImgError(o.p)"
             />
@@ -142,8 +142,8 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
   width: 12.5%; height: 12.5%;
   cursor: pointer;
 }
-.sq.light { background: linear-gradient(135deg, #f4e0bc, #ecd6ab); }
-.sq.dark { background: linear-gradient(135deg, #b98d63, #a97c52); }
+.sq.light { background: linear-gradient(135deg, #fbf2d8, #eadcbe); }
+.sq.dark { background: linear-gradient(135deg, #779689, #5a796e); }
 
 .rank-label, .file-label {
   position: absolute;
@@ -171,8 +171,8 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
 }
 .piece.sel { background: radial-gradient(circle, rgba(232, 176, 75, 0.55), transparent 70%); }
 .piece img {
-  width: 88%; height: 88%;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+  width: 96%; height: 96%;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.3));
   pointer-events: none;
 }
 .glyph { font-size: calc(var(--board) * 0.085); line-height: 1; }
@@ -180,9 +180,10 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
 .glyph.b { color: #1f1f1f; text-shadow: 0 0 2px rgba(255,255,255,.35); }
 
 .target {
+  pointer-events:none;
   position: absolute;
   width: 4%; height: 4%;
-  transform: translate(34%, 34%);
+  transform: translate(106.25%, 106.25%);
   border-radius: 50%;
   background: rgba(60, 145, 70, 0.8);
   box-shadow: 0 0 6px rgba(60, 145, 70, 0.6);
@@ -205,7 +206,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
   z-index: 5;
 }
 .promo {
-  background: #2b303a;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 18px 22px;
@@ -214,7 +215,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
 .promo p { font-size: 14px; color: var(--ink-dim); margin-bottom: 12px; letter-spacing: 0.1em; }
 .row { display: flex; gap: 10px; }
 .opt {
-  width: 68px;
+  width: min(15vw,68px);
   padding: 8px 0 6px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -228,4 +229,6 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
 .opt:hover { border-color: var(--accent); }
 .opt img { width: 44px; height: 44px; }
 .opt i { font-style: normal; font-size: 12px; color: var(--ink-dim); }
+.piece.landed img{animation:settle .3s ease-out}
+@keyframes settle{from{transform:scale(1.18) translateY(-12%)}}
 </style>

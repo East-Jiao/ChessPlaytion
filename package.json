@@ -8,7 +8,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node server/index.mjs",
-    "test:engines": "node scripts/test-engines.mjs"
+    "test:engines": "node scripts/test-engines.mjs",
+    "test": "node --test scripts/*.test.mjs && npm run test:engines",
+    "build:toy": "vite build --mode toy && node scripts/pack-toy.mjs",
+    "test:browser": "npm run build && node scripts/browser.mjs",
+    "test:toy": "npm run build:toy && node scripts/browser.mjs --toy"
   },
   "dependencies": {
     "express": "^4.21.2",
@@ -17,6 +21,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.1",
     "vite": "^6.0.7"
   }
 }

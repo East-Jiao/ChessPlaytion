@@ -1,5 +1,4 @@
 // 国际象棋 AI：子力 + 位置表 + 多重卷积（棋子密度/中心控制平面）评估，α-β 迭代加深搜索。
-// 四档：简单（一步浅算 + 大噪声，前三随机）/ 普通（两层）/ 困难（三层 + 排序剪枝）/ 无法战胜（四层深算）。
 import * as engine from './engine.js'
 import { convLayer, poolGlobal } from '../cnn.js'
 import { alphaBeta, levelConf } from '../search.js'
@@ -70,7 +69,7 @@ function evaluate(state) {
     if (!p) continue
     const mine = (p[0] === 'w' ? 1 : 2) === me
     const v = VAL[p[1]] ?? 0
-    const t = PST[p[1]]?.[mine ? 63 - i : i] ?? 0 // 黑方镜像
+    const t = PST[p[1]]?.[p[0] === 'w' ? i : i ^ 56] ?? 0 // 黑方镜像
     mat += mine ? v : -v
     pst += mine ? t : -t
   }
@@ -83,20 +82,16 @@ export function pickMove(state, level = 'normal') {
     easy: { depth: 1, noise: 120, timeMs: 150 },
     normal: { depth: 2, noise: 18, timeMs: 400 },
     hard: { depth: 3, noise: 0, topK: 18, timeMs: 900 },
-    master: { depth: 4, noise: 0, topK: 20, timeMs: 1400 },
   }[level] || {})
-
-  const gen = s => engine.allLegalMoves(s, s.turn)
-  const apply = (s, m) => engine.applyAction(s, { from: m.from, to: m.to, promo: m.flag === 'promo' ? 'q' : undefined })
 
   const r = alphaBeta({
     state,
     genMoves: s => engine.allLegalMoves(s, s.turn),
-    apply: (s, m) => engine.applyAction(s, { from: m.from, to: m.to, promo: m.flag === 'promo' ? 'q' : undefined }),
+    apply: (s, m) => engine.applyAction(s, { from: m.from, to: m.to, promo: m.promo }),
     evaluate,
     isOver: s => s.over,
     winnerOf: s => s.winner,
-    // 困难/无法战胜：静态吃子延伸（按被吃子价值降序），消除水平线效应
+    // 困难：静态吃子延伸（按被吃子价值降序），消除水平线效应
     capturesOf: level === 'easy' || level === 'normal' ? null
       : s => engine.allLegalMoves(s, s.turn)
         .filter(m => m.capture)
@@ -104,7 +99,5 @@ export function pickMove(state, level = 'normal') {
     ...conf,
   })
   if (!r.move) return null
-  // 升变：默认升后（引擎 target flag 标记 promo 的走法）
-  const promo = r.move.flag === 'promo' ? 'q' : undefined
-  return { from: r.move.from, to: r.move.to, promo }
+  return { from: r.move.from, to: r.move.to, promo: r.move.promo }
 }

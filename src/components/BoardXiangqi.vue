@@ -101,7 +101,7 @@ for (const [x, y] of [[1, 2], [7, 2], [1, 7], [7, 7], [0, 3], [2, 3], [4, 3], [6
       <div
         v-for="i in W * H" :key="'p' + i"
         v-show="state.board[i - 1]"
-        class="piece" :class="[state.board[i - 1]?.[0] === 'r' ? 'red' : 'black', { sel: ui.selected === i - 1 }]"
+        class="piece" :class="[state.board[i - 1]?.[0] === 'r' ? 'red' : 'black', { sel: ui.selected === i - 1, landed:state.lastMove?.to === i-1 }]"
         :style="pointStyle(i - 1)"
       >{{ state.board[i - 1] ? pieceChar(state.board[i - 1]) : '' }}</div>
 
@@ -176,7 +176,7 @@ for (const [x, y] of [[1, 2], [7, 2], [1, 7], [7, 7], [0, 3], [2, 3], [4, 3], [6
   display: grid;
   place-items: center;
   font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', serif;
-  font-size: calc(var(--board) * 0.042);
+  font-size: calc(var(--board) * 0.055);
   font-weight: 700;
   pointer-events: none;
   border: 1px solid rgba(70, 48, 18, 0.55);
@@ -221,4 +221,6 @@ for (const [x, y] of [[1, 2], [7, 2], [1, 7], [7, 7], [0, 3], [2, 3], [4, 3], [6
   background: none;
   border: 2.5px solid rgba(46, 125, 50, 0.9);
 }
+.piece.landed{animation:settle .28s ease-out}
+@keyframes settle{from{transform:translate(-50%,-68%) scale(1.15)}}
 </style>

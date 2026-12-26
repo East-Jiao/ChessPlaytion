@@ -1,5 +1,4 @@
 // 五子棋 AI：多重卷积评估（棋型平面）+ 连线威胁评分 + α-β 搜索（候选域剪枝）。
-// 四档：简单（一步启发 + 大噪声）/ 普通（两层搜索）/ 困难（三层 + topK）/ 无法战胜（四层深算 + VCF 威胁优先）。
 import * as engine from './engine.js'
 import { convLayer, poolGlobal } from '../cnn.js'
 import { alphaBeta, levelConf } from '../search.js'
@@ -105,10 +104,15 @@ export function pickMove(state, level = 'normal') {
     easy: { depth: 1, noise: 90, timeMs: 150 },
     normal: { depth: 2, noise: 14, timeMs: 350 },
     hard: { depth: 3, noise: 0, topK: 14, timeMs: 800 },
-    master: { depth: 5, noise: 0, topK: 10, timeMs: 1300 },
   }[level] || {})
 
+  // 先取胜，再封住对手的成五点，避免限时搜索提前退出漏掉唯一防点。
   const gen = s => candidates(s)
+  const moves = gen(state)
+  for (const turn of [state.turn, 3 - state.turn]) {
+    const forced = moves.find(m => engine.applyAction({ ...state, turn }, m).state?.winner === turn)
+    if (forced) return forced
+  }
   const apply = (s, m) => engine.applyAction(s, { at: m.at })
 
   const r = alphaBeta({

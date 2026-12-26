@@ -1,6 +1,5 @@
-// 围棋 AI（启发式四档）：提子 > 救叫吃 > 叫吃对方 > 自撞气惩罚 > 线位优劣。
+// 围棋 AI（启发式三档）：提子 > 救叫吃 > 叫吃对方 > 自撞气惩罚 > 线位优劣。
 // 简单：大幅随机、偶尔无视吃子；普通：原启发式；困难：抑制随机 + 防自撞气；
-// 无法战胜：困难基础上加一层「对方最强回应」反算（防被立即提回）。
 import * as engine from './engine.js'
 
 function neighbors(size, i) {
@@ -29,7 +28,8 @@ function chainLibs(board, size, at) {
 }
 
 export function pickMove(state, level = 'normal') {
-  if (state.over || state.phase !== 'play') return null
+  if (state.over) return null
+  if (state.phase === 'mark') return { confirm: true }
   const { size, board, turn } = state
   const me = turn
   const beforeCaps = state.captures[me]
@@ -38,11 +38,12 @@ export function pickMove(state, level = 'normal') {
     return Math.min(x, y, size - 1 - x, size - 1 - y)
   }
 
-  const noiseAmp = { easy: 9, normal: 2.2, hard: 0.7, master: 0.35 }[level] ?? 2.2
+  const noiseAmp = { easy: 9, normal: 2.2, hard: 0.7 }[level] ?? 2.2
 
   let best = -1e9, bestAt = -1
   for (let i = 0; i < board.length; i++) {
     if (board[i] !== 0) continue
+    if (neighbors(size, i).every(nb => board[nb] === me)) continue
     const r = engine.applyAction(state, { at: i })
     if (!r.ok) continue
     let v = (r.state.captures[me] - beforeCaps) * 14 // 提子
@@ -57,7 +58,7 @@ export function pickMove(state, level = 'normal') {
         }
       }
       // 叫吃对方块（落子后对方 1 气）
-      if (board[nb] !== 0 && board[nb] !== me) {
+      if (r.state.board[nb] === 3 - me) {
         const after = chainLibs(r.state.board, size, nb)
         if (after.libs === 1) v += 5
       }
@@ -68,27 +69,13 @@ export function pickMove(state, level = 'normal') {
     // 与任意棋子相邻 +1（保持接触战），中心微加
     if (neighbors(size, i).some(nb => board[nb] !== 0)) v += 1
 
-    if (level === 'hard' || level === 'master') {
+    if (level === 'hard') {
       // 落子后自身块只剩 1 气（自撞气/送吃）重罚
       const own = chainLibs(r.state.board, size, i)
       if (own.libs === 1) v -= 8
       // 大飞孤子（周围空旷且远离己方）轻微惩罚，鼓励紧凑
       if (!neighbors(size, i).some(nb => board[nb] !== 0)) v -= 1.2
     }
-    if (level === 'master') {
-      // 一层反算：对方最佳回应（提掉我刚下的块 / 提其他块）会损失多少
-      let foeGain = 0
-      const beforeFoe = r.state.captures[me === 1 ? 2 : 1]
-      for (const j of neighbors(size, i).concat([i])) {
-        if (r.state.board[j] === 0) continue
-        const rr = engine.applyAction(r.state, { at: j })
-        if (!rr.ok) continue
-        const g = (rr.state.captures[me === 1 ? 2 : 1] - beforeFoe) * 11
-        if (g > foeGain) foeGain = g
-      }
-      v -= foeGain * 0.8
-    }
-
     v += Math.random() * noiseAmp
     if (v > best) { best = v; bestAt = i }
   }

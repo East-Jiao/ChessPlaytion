@@ -1,7 +1,7 @@
 <script setup>
 // 围棋 / 五子棋棋盘（路数自适应）：木纹底 + 星位 + 落子 + 数子标注
 import { computed } from 'vue'
-import { session, ui, isMyTurn, sendAction } from '../state/store.js'
+import { session, isMyTurn, sendAction } from '../state/store.js'
 import { GAMES } from '../games/registry.js'
 
 const props = defineProps({ gameKey: { type: String, required: true } })
@@ -12,7 +12,6 @@ const isGo = computed(() => props.gameKey === 'go')
 
 const canAct = computed(() => {
   if (!state.value || state.value.over) return false
-  if (isGo.value && state.value.phase === 'mark') return true // 数子阶段双方都能标死子
   return session.mode === 'local' || isMyTurn()
 })
 
@@ -55,7 +54,6 @@ function click(i) {
   }
   if (st.board[i] !== 0) return
   sendAction({ at: i })
-  ui.selected = i
 }
 
 /** 数子阶段地盘图 */
@@ -133,7 +131,7 @@ const winSet = computed(() => new Set(state.value.winLine ?? []))
   padding: 3px;
   box-shadow: 0 26px 60px -26px rgba(0, 0, 0, 0.85), inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
-.grid { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.grid { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .point {
   position: absolute;
@@ -209,4 +207,6 @@ const winSet = computed(() => new Set(state.value.winLine ?? []))
   border: 2px solid rgba(224, 95, 78, 0.9);
   pointer-events: none;
 }
+.stone.last{animation:drop .27s ease-out}
+@keyframes drop{from{opacity:.65;transform:translate(-50%,-78%) scale(1.24)}}
 </style>

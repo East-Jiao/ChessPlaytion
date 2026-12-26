@@ -1,7 +1,7 @@
 // 通用 α-β 负极大搜索：与具体棋种解耦，由各 ai.js 提供走法生成 / 落子 / 评估。
 // 约定：evaluate(state) 从 state.turn 视角打分；genMoves(state) 生成 state.turn 的走法；
 //       winnerOf(state) 在 isOver(state) 时返回胜者（0 = 平局）。
-// 支持迭代加深、时间预算、根节点排序、候选剪枝（top-K）与评估噪声 —— 四档难度共用一套骨架。
+// 支持迭代加深、时间预算、根节点排序、候选剪枝（top-K）与评估噪声 —— 三档难度共用一套骨架。
 
 const WIN = 1e9
 
@@ -25,11 +25,12 @@ export function alphaBeta(opts) {
   const noise = opts.noise || 0
   const topK = opts.topK || 0
   const deadline = Date.now() + timeMs
-  let aborted = false
-  const late = () => aborted || Date.now() > deadline
+  const late = () => Date.now() > deadline
 
   function quiesce(s, alpha, beta, ply) {
-    let stand = evaluate(s)
+    if (isOver(s)) return search(s, 0, alpha, beta, ply)
+    const stand = evaluate(s)
+    if (late() || ply >= 10) return stand
     if (stand >= beta) return stand
     if (stand > alpha) alpha = stand
     let best = stand
@@ -52,13 +53,14 @@ export function alphaBeta(opts) {
       if (w === 0) return 0
       return w === s.turn ? WIN - ply : -(WIN - ply)
     }
-    const moves = genMoves(s)
-    if (!moves.length) return -(WIN - ply) // 无子可动判负
     if (depth <= 0) {
       return capturesOf ? quiesce(s, alpha, beta, ply) : evaluate(s)
     }
+    const moves = genMoves(s)
+    if (!moves.length) return -(WIN - ply) // 无子可动判负
     if (topK && moves.length > topK && depth < maxDepth) {
       for (const m of moves) {
+        if (late()) return evaluate(s)
         const r = apply(s, m)
         // 取负：evaluate 是对手（r.state.turn）视角，需转回本方视角再排序，
         // 否则 topK 保留的恰好是最差走法
@@ -102,7 +104,7 @@ export function alphaBeta(opts) {
     }
     if (!scored.length) break
     scored.sort((a, b) => (b.v - a.v) || (rand() - 0.5))
-    if (!aborted && !late()) {
+    if (!late() || !reached) {
       reached = d
       bestScore = scored[0].v
       bestMove = scored[0].m
@@ -112,7 +114,7 @@ export function alphaBeta(opts) {
     rootMoves.sort((a, b) => (orderScore.get(b) ?? -Infinity) - (orderScore.get(a) ?? -Infinity))
   }
 
-  // 噪声档：按最终分值排序后，从前 40% 里带权随机，避免每局雷同
+  // 噪声档：按最终分值排序后，简单档从前 40% 随机，普通档取扰动后的首选，避免每局雷同
   if (noise > 0) {
     const scored = []
     for (const m of rootMoves) {
@@ -122,7 +124,7 @@ export function alphaBeta(opts) {
     }
     if (scored.length) {
       scored.sort((a, b) => b.v - a.v)
-      const pool = scored.slice(0, Math.max(1, Math.round(scored.length * 0.4)))
+      const pool = noise < 50 || scored[0].v > WIN / 2 ? [scored[0]] : scored.slice(0, Math.max(1, Math.round(scored.length * 0.4)))
       bestMove = pool[Math.floor(rand() * pool.length)].m
     }
   }
@@ -130,12 +132,11 @@ export function alphaBeta(opts) {
   return { move: bestMove, score: bestScore, depth: reached }
 }
 
-/** 四档难度基础参数；各棋种按分支度覆写 depth/topK/timeMs */
+/** 三档难度基础参数；各棋种按分支度覆写 depth/topK/timeMs */
 export const LEVELS = {
   easy: { depth: 1, noise: 90, topK: 0, timeMs: 120 },
   normal: { depth: 2, noise: 16, topK: 0, timeMs: 300 },
   hard: { depth: 3, noise: 2, topK: 0, timeMs: 700 },
-  master: { depth: 5, noise: 0, topK: 0, timeMs: 1300 },
 }
 
 export function levelConf(level, override = {}) {

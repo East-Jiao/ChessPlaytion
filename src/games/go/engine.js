@@ -15,6 +15,7 @@ export function createState(options = {}) {
     board: new Array(n).fill(0), // 0 空 1 黑 2 白
     turn: 1,
     captures: { 1: 0, 2: 0 },
+    confirmed: false,
     passes: 0,
     phase: 'play', // play → mark（数子标注）→ done
     over: false,
@@ -78,6 +79,7 @@ export function applyAction(state, action) {
         turn: state.turn === 1 ? 2 : 1,
       }
       if (s.passes >= 2) {
+        s.resumeTurn = s.turn
         s.phase = 'mark'
         s.resultText = '双方停着：请点击棋子标记死棋，确认后计算'
       }
@@ -89,15 +91,20 @@ export function applyAction(state, action) {
   if (state.phase === 'mark') {
     if (action.mark !== undefined) {
       const at = action.mark
-      if (state.board[at] === 0) return { ok: false, error: '请点击棋子标记' }
+      if (!Number.isInteger(at) || !state.board[at]) return { ok: false, error: '请点击棋子标记' }
       const deadSet = new Set(state.dead)
-      const chain = chainOf(state.board, state.size, at, deadSet)
+      const chain = chainOf(state.board, state.size, at)
       const has = deadSet.has(at)
       const dead = state.dead.filter(i => !chain.stones.includes(i))
       if (!has) dead.push(...chain.stones)
-      return { ok: true, state: { ...state, dead } }
+      return { ok: true, state: { ...state, dead, confirmed: false } }
+    }
+    if (action.resume) {
+      return { ok: true, state: { ...state, turn: state.resumeTurn, phase: 'play', passes: 0,
+        confirmed: false, dead: [], resultText: '' } }
     }
     if (action.confirm) {
+      if (!state.confirmed) return { ok: true, state: { ...state, confirmed: true, turn: 3 - state.turn } }
       const scored = score(state)
       return { ok: true, state: { ...state, phase: 'done', over: true, winner: scored.winner, resultText: scored.text } }
     }
@@ -109,7 +116,7 @@ export function applyAction(state, action) {
 
 function placeStone(state, at) {
   const size = state.size
-  if (!(at >= 0 && at < size * size)) return { ok: false, error: '坐标越界' }
+  if (!Number.isInteger(at) || !(at >= 0 && at < size * size)) return { ok: false, error: '坐标越界' }
   if (state.board[at] !== 0) return { ok: false, error: '此处已有棋子' }
   const me = state.turn, foe = me === 1 ? 2 : 1
   const board = state.board.slice()
@@ -151,36 +158,10 @@ function placeStone(state, at) {
 
 /** 中国规则数子：活子 + 只被一方包围的空点；贴 7.5 目 */
 export function score(state) {
-  const size = state.size
-  const deadSet = new Set(state.dead)
-  const board = state.board.map((v, i) => (deadSet.has(i) ? 0 : v))
-  let black = 0, white = state.komi
-  const seen = new Set()
-  for (let i = 0; i < board.length; i++) {
-    if (board[i] === 1) black++
-    else if (board[i] === 2) white++
-    else if (!seen.has(i)) {
-      // 洪泛空区域
-      const region = []
-      const stack = [i]
-      seen.add(i)
-      const borders = new Set()
-      while (stack.length) {
-        const cur = stack.pop()
-        region.push(cur)
-        for (const nb of neighbors(size, cur)) {
-          if (board[nb] === 0) {
-            if (!seen.has(nb)) { seen.add(nb); stack.push(nb) }
-          } else borders.add(board[nb])
-        }
-      }
-      if (borders.size === 1) {
-        if (borders.has(1)) black += region.length
-        else white += region.length
-      }
-      // 双方都贴边 = 公气，不计分
-    }
-  }
+  const map = territoryMap(state)
+  const points = [0, 0, state.komi, 0]
+  map.forEach((owner, i) => points[owner || state.board[i]]++)
+  const [, black, white] = points
   const delta = black - white
   return delta > 0
     ? { winner: 1, text: `黑胜 ${fmt(delta)} 目（黑 ${fmt(black)} : 白 ${fmt(white)}）` }
