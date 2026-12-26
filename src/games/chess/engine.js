@@ -39,7 +39,7 @@ const KING_D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1,
 const ROOK_D = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const BISH_D = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
 
-function positionKey(board, turn, castling, ep) {
+export function positionKey(board, turn, castling, ep) {
   const cast = (castling.wK ? 'K' : '') + (castling.wQ ? 'Q' : '') + (castling.bK ? 'k' : '') + (castling.bQ ? 'q' : '')
   const epf = ep >= 0 ? FILES[ep % 8] + (((ep / 8) | 0) + 1) : '-'
   return board.map(p => p ?? '.').join(',') + `|${turn}|${cast}|${epf}`
@@ -95,6 +95,14 @@ function kingIdx(board, side) {
 function inCheck(board, side) {
   const k = kingIdx(board, side)
   return k >= 0 && attacked(board, k, other(playerOf(side)))
+}
+
+export function checked(state, player) {
+  return inCheck(state.board, sideOf(player))
+}
+
+export function givesCheck(state, move) {
+  return inCheck(makeMove(state, move, move.promo).board, sideOf(other(state.turn)))
 }
 
 /** 生成 i 处棋子的伪合法走法（不含送王检查） */

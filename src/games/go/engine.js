@@ -43,7 +43,7 @@ function neighbors(size, i) {
 }
 
 /** 同色连通块与气；deadSet 中的子视为已提走（数子阶段用） */
-function chainOf(board, size, at, deadSet) {
+export function chainOf(board, size, at, deadSet) {
   const color = board[at]
   const seen = new Set([at])
   const stack = [at]
@@ -56,7 +56,7 @@ function chainOf(board, size, at, deadSet) {
       else if (v === color && !seen.has(nb)) { seen.add(nb); stack.push(nb) }
     }
   }
-  return { stones: [...seen], libs: libs.size }
+  return { stones: [...seen], libs: libs.size, liberties: libs }
 }
 
 /** 落子/停着/标死子/确认数子 */
