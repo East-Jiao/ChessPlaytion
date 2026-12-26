@@ -3,13 +3,12 @@
 import { computed, ref } from 'vue'
 import { session, game, engine, isMyTurn, myPlayerLabel, undoLocal, sendAction, rematch, leaveToLobby, ui, toast } from '../state/store.js'
 import { isMuted, toggleMute } from '../sound.js'
-import { RANK_NAME as JUNGLE_NAME } from '../games/jungle/engine.js'
 
 const state = computed(() => session.state)
 const isGo = computed(() => session.gameKey === 'go')
 const isGomoku = computed(() => session.gameKey === 'gomoku')
 const pairedNotation = computed(() => ['chess', 'xiangqi'].includes(session.gameKey))
-const hasCaptures = computed(() => ['chess', 'xiangqi', 'jungle'].includes(session.gameKey))
+const hasCaptures = computed(() => ['chess', 'xiangqi'].includes(session.gameKey))
 const canUndo = computed(() => (session.mode === 'local' || session.mode === 'ai') && !state.value?.over && ui.lastLocalStates.length)
 
 const turnLabel = computed(() => {
@@ -30,7 +29,6 @@ const active = computed(() => {
 const PIECE_CHAR = {
   xiangqi: { rK: '帥', rA: '仕', rB: '相', rN: '馬', rR: '車', rC: '炮', rP: '兵', bK: '將', bA: '士', bB: '象', bN: '馬', bR: '車', bC: '砲', bP: '卒' },
   chess: { wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙', bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟' },
-  jungle: Object.fromEntries(Object.entries(JUNGLE_NAME).flatMap(([n, c]) => [['b' + n, c], ['r' + n, c]])),
 }
 function capText(p) { return PIECE_CHAR[session.gameKey]?.[p] ?? p }
 
@@ -157,19 +155,10 @@ function copyLink() {
   border-radius: 50%;
   flex: 0 0 auto;
 }
-/* 各棋种先后手配色：象棋 红黑；国象/围棋/五子棋 白黑；斗兽棋 p1 蓝 p2 红；跳棋 p1 红 p2-6 依次蓝绿黄紫橙 */
 .turn-dot.side-xiangqi.p1 { background: radial-gradient(circle at 33% 30%, #fbe9c8, #e8c188 60%, #cfa060); border: 2px solid #b8342a; }
 .turn-dot.side-xiangqi.p2 { background: radial-gradient(circle at 33% 30%, #efdfc2, #d9bd8d 60%, #bf9c63); border: 2px solid #33302a; }
 .turn-dot.side-chess.p1, .turn-dot.side-go.p1, .turn-dot.side-gomoku.p1 { background: radial-gradient(circle at 33% 30%, #6a6a6a, #101010); border: 2px solid #555; }
 .turn-dot.side-chess.p2, .turn-dot.side-go.p2, .turn-dot.side-gomoku.p2 { background: radial-gradient(circle at 33% 30%, #ffffff, #c9c9c9); border: 2px solid #999; }
-.turn-dot.side-jungle.p1 { background: radial-gradient(circle at 33% 30%, #7db4e8, #35659e 60%, #27496f); border: 2px solid #27496f; }
-.turn-dot.side-jungle.p2 { background: radial-gradient(circle at 33% 30%, #f0a08e, #c4543f 60%, #943527); border: 2px solid #943527; }
-.turn-dot.side-checkers.p1 { background: radial-gradient(circle at 33% 30%, #f0a08e, #c4543f 60%, #943527); border: 2px solid #943527; }
-.turn-dot.side-checkers.p2 { background: radial-gradient(circle at 33% 30%, #7db4e8, #35659e 60%, #27496f); border: 2px solid #27496f; }
-.turn-dot.side-checkers.p3 { background: radial-gradient(circle at 33% 30%, #9ccf97, #5ba25a 60%, #35683a); border: 2px solid #35683a; }
-.turn-dot.side-checkers.p4 { background: radial-gradient(circle at 33% 30%, #f2d98a, #d9ad45 60%, #9a7420); border: 2px solid #9a7420; }
-.turn-dot.side-checkers.p5 { background: radial-gradient(circle at 33% 30%, #c1a2dd, #8a63b8 60%, #573a7c); border: 2px solid #573a7c; }
-.turn-dot.side-checkers.p6 { background: radial-gradient(circle at 33% 30%, #f2c08c, #df8f45 60%, #a05a20); border: 2px solid #a05a20; }
 .turn-info b { font-size: 15px; letter-spacing: 0.06em; display: block; }
 .turn-info .win { color: var(--accent); }
 .turn-info .status { color: var(--danger); font-weight: 700; font-size: 13px; }

@@ -1,7 +1,7 @@
 // 通用 α-β 负极大搜索：与具体棋种解耦，由各 ai.js 提供走法生成 / 落子 / 评估。
 // 约定：evaluate(state) 从 state.turn 视角打分；genMoves(state) 生成 state.turn 的走法；
 //       winnerOf(state) 在 isOver(state) 时返回胜者（0 = 平局）。
-// 支持迭代加深、时间预算、根节点排序、候选剪枝（top-K）与评估噪声 —— 四档难度共用一套骨架。
+// 支持迭代加深、时间预算、根节点排序、候选剪枝（top-K）与评估噪声 —— 三档难度共用一套骨架。
 
 const WIN = 1e9
 
@@ -130,12 +130,11 @@ export function alphaBeta(opts) {
   return { move: bestMove, score: bestScore, depth: reached }
 }
 
-/** 四档难度基础参数；各棋种按分支度覆写 depth/topK/timeMs */
+/** 三档难度基础参数；各棋种按分支度覆写 depth/topK/timeMs */
 export const LEVELS = {
   easy: { depth: 1, noise: 90, topK: 0, timeMs: 120 },
   normal: { depth: 2, noise: 16, topK: 0, timeMs: 300 },
   hard: { depth: 3, noise: 2, topK: 0, timeMs: 700 },
-  master: { depth: 5, noise: 0, topK: 0, timeMs: 1300 },
 }
 
 export function levelConf(level, override = {}) {

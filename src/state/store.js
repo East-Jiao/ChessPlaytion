@@ -11,7 +11,7 @@ export const session = reactive({
   gameKey: '',
   mode: null, // 'local' | 'ai' | 'online'
   options: {},
-  level: 'normal', // AI 难度：easy / normal / hard / master
+  level: 'normal', // AI 难度：easy / normal / hard
   state: null,
   seat: 0, // 联机：1/2；本地：0
   code: '',
@@ -95,7 +95,6 @@ function scheduleAI() {
     if (!r.ok) return
     ui.lastLocalStates.push(session.state)
     setState(r.state)
-    // 多人棋（如跳棋 3/4/6 人）：下一个行动者仍是 AI 时继续连锁行动
     if (session.mode === 'ai' && !r.state.over && r.state.turn !== session.seat) scheduleAI()
   }, 550 + Math.random() * 550)
 }

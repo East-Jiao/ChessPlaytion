@@ -1,10 +1,8 @@
-// 六种棋的注册表：前端与 Node 服务器共用（纯 ESM，无 DOM/Vue 依赖）
+// 棋种注册表：前端与 Node 服务器共用（纯 ESM，无 DOM/Vue 依赖）
 import * as gomoku from './gomoku/engine.js'
 import * as go from './go/engine.js'
 import * as chess from './chess/engine.js'
 import * as xiangqi from './xiangqi/engine.js'
-import * as jungle from './jungle/engine.js'
-import * as checkers from './checkers/engine.js'
 
 export const GAMES = {
   xiangqi: {
@@ -41,24 +39,6 @@ export const GAMES = {
     desc: '五连成线，先至者胜',
     engine: gomoku,
     players: ['黑方', '白方'],
-    sizes: null,
-  },
-  jungle: {
-    key: 'jungle',
-    name: '斗兽棋',
-    en: 'Jungle',
-    desc: '鼠可克象，狮虎跳河',
-    engine: jungle,
-    players: ['蓝方', '红方'],
-    sizes: null,
-  },
-  checkers: {
-    key: 'checkers',
-    name: '跳棋',
-    en: 'Hop Chess',
-    desc: '连跳搭桥，直捣对营',
-    engine: checkers,
-    players: ['红方', '蓝方', '绿方', '黄方', '紫方', '橙方'],
     sizes: null,
   },
 }

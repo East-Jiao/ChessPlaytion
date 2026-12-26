@@ -1,5 +1,4 @@
 // 国际象棋 AI：子力 + 位置表 + 多重卷积（棋子密度/中心控制平面）评估，α-β 迭代加深搜索。
-// 四档：简单（一步浅算 + 大噪声，前三随机）/ 普通（两层）/ 困难（三层 + 排序剪枝）/ 无法战胜（四层深算）。
 import * as engine from './engine.js'
 import { convLayer, poolGlobal } from '../cnn.js'
 import { alphaBeta, levelConf } from '../search.js'
@@ -83,7 +82,6 @@ export function pickMove(state, level = 'normal') {
     easy: { depth: 1, noise: 120, timeMs: 150 },
     normal: { depth: 2, noise: 18, timeMs: 400 },
     hard: { depth: 3, noise: 0, topK: 18, timeMs: 900 },
-    master: { depth: 4, noise: 0, topK: 20, timeMs: 1400 },
   }[level] || {})
 
   const gen = s => engine.allLegalMoves(s, s.turn)
@@ -96,7 +94,7 @@ export function pickMove(state, level = 'normal') {
     evaluate,
     isOver: s => s.over,
     winnerOf: s => s.winner,
-    // 困难/无法战胜：静态吃子延伸（按被吃子价值降序），消除水平线效应
+    // 困难：静态吃子延伸（按被吃子价值降序），消除水平线效应
     capturesOf: level === 'easy' || level === 'normal' ? null
       : s => engine.allLegalMoves(s, s.turn)
         .filter(m => m.capture)

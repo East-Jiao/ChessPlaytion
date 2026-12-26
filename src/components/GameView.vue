@@ -6,8 +6,6 @@ import { LEVELS } from '../games/ai.js'
 import BoardXiangqi from './BoardXiangqi.vue'
 import BoardChess from './BoardChess.vue'
 import BoardGo from './BoardGo.vue'
-import BoardJungle from './BoardJungle.vue'
-import BoardCheckers from './BoardCheckers.vue'
 import SidePanel from './SidePanel.vue'
 
 const boardComp = computed(() => {
@@ -16,8 +14,6 @@ const boardComp = computed(() => {
     case 'chess': return BoardChess
     case 'go':
     case 'gomoku': return BoardGo
-    case 'jungle': return BoardJungle
-    case 'checkers': return BoardCheckers
     default: return null
   }
 })

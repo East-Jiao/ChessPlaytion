@@ -6,14 +6,12 @@ import { startLocal, startAI, createRoom, joinRoom } from '../state/store.js'
 
 const selected = ref(GAME_KEYS[0])
 const goSize = ref(19)
-const checkersCount = ref(2)
 const aiLevel = ref('normal')
 const joinCode = ref('')
 const joinError = ref('')
 
 function currentOptions() {
   if (selected.value === 'go') return { size: goSize.value }
-  if (selected.value === 'checkers') return { count: checkersCount.value }
   return {}
 }
 function play() {
@@ -24,8 +22,6 @@ function aiGame() {
 }
 function host() {
   const opts = currentOptions()
-  // 联机房间只有两个座位：跳棋多人仅限本地/AI
-  if (selected.value === 'checkers') opts.count = 2
   createRoom(selected.value, opts)
 }
 function join() {
@@ -41,7 +37,7 @@ function join() {
     <header class="hero">
       <div class="orn">♟ ♞ ♛ ♘</div>
       <h1>棋 阁</h1>
-      <p class="sub">CHESS PAVILION · 六棋一阁，与友对弈</p>
+      <p class="sub">CHESS PAVILION · 一局棋，与友对弈</p>
     </header>
 
     <section class="pick">
@@ -68,13 +64,6 @@ function join() {
         <button v-for="s in [19, 13, 9]" :key="s" class="btn size" :class="{ on: goSize === s }" @click="goSize = s">
           {{ s }} 路</button>
       </div>
-      <div class="opts" v-if="selected === 'checkers'">
-        <span class="lab">人数</span>
-        <button v-for="n in [2, 3, 4, 6]" :key="n" class="btn size" :class="{ on: checkersCount === n }" @click="checkersCount = n">
-          {{ n }} 人</button>
-        <span class="sub-lab">联机固定 2 人</span>
-      </div>
-
       <div class="actions">
         <div class="vs-row">
           <button class="btn primary big" @click="play">
@@ -88,7 +77,7 @@ function join() {
           <span class="lab">AI 难度</span>
           <button
             v-for="l in LEVELS" :key="l.key"
-            class="btn size lv" :class="{ on: aiLevel === l.key, master: l.key === 'master' }"
+            class="btn size lv" :class="{ on: aiLevel === l.key }"
             :title="l.hint" @click="aiLevel = l.key"
           >{{ l.name }}</button>
         </div>
@@ -179,17 +168,7 @@ function join() {
 .card-gomoku .mini i:nth-child(1), .card-gomoku .mini i:nth-child(5), .card-gomoku .mini i:nth-child(9) { background: radial-gradient(circle at 33% 30%, #555, #111); }
 .card-gomoku .mini i:nth-child(3), .card-gomoku .mini i:nth-child(7) { background: radial-gradient(circle at 33% 30%, #fff, #c9c9c9); }
 
-.card-jungle .mini { background: #9ec27a; }
-.card-jungle .mini i:nth-child(2) { background: #3f83c4; }
-.card-jungle .mini i:nth-child(4) { background: rgba(255, 255, 255, 0.75); }
-.card-jungle .mini i:nth-child(5) { background: radial-gradient(circle at 33% 30%, #ffd66e, #d99a1e); }
-.card-jungle .mini i:nth-child(6) { background: rgba(255, 255, 255, 0.75); }
-.card-jungle .mini i:nth-child(8) { background: #cf5b4e; }
 
-.card-checkers .mini { background: #e8e3d6; }
-.card-checkers .mini i { background: transparent; border: 1px solid rgba(74, 56, 32, 0.4); border-radius: 50%; }
-.card-checkers .mini i:nth-child(1), .card-checkers .mini i:nth-child(2), .card-checkers .mini i:nth-child(4) { background: #cf5b4e; border: none; }
-.card-checkers .mini i:nth-child(6), .card-checkers .mini i:nth-child(8), .card-checkers .mini i:nth-child(9) { background: #35597e; border: none; }
 
 .card b { font-size: 17px; letter-spacing: 0.16em; }
 .card .en { font-style: normal; font-size: 10px; letter-spacing: 0.32em; color: var(--accent); text-transform: uppercase; }
@@ -209,7 +188,6 @@ function join() {
 }
 .levels .lab { font-size: 13px; margin-right: 4px; }
 .btn.lv { padding: 7px 16px; font-size: 13px; letter-spacing: 0.12em; }
-.btn.lv.master.on { border-color: #e0654f; color: #e8896f; }
 
 .actions { max-width: 520px; margin: 0 auto; }
 .vs-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
