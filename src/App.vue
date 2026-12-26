@@ -1,21 +1,10 @@
 <script setup>
 import { onMounted } from 'vue'
-import { app, session, joinRoom, toast, ui, connect } from './state/store.js'
+import { app, session, ui, restoreRoom } from './state/store.js'
 import Lobby from './components/Lobby.vue'
 import GameView from './components/GameView.vue'
 
-onMounted(() => {
-  // 带 ?room=CODE 的链接直接加入房间
-  const m = location.search.match(/[?&]room=([A-Za-z0-9]{4})/)
-  if (m) {
-    joinRoom(m[1].toUpperCase())
-    history.replaceState(null, '', location.pathname)
-  } else {
-    connect() // 页面加载即连 WS：支持刷新后自动恢复对局
-  }
-  void toast
-  void session
-})
+onMounted(restoreRoom)
 </script>
 
 <template>

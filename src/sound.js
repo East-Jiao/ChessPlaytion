@@ -1,11 +1,12 @@
 // 轻量合成音效（WebAudio，无音频文件依赖）
 let ctx = null
-let muted = localStorage.getItem('chess_muted') === '1'
+let muted = false
+try { muted = localStorage.getItem('chess_muted') === '1' } catch {}
 
 export function isMuted() { return muted }
 export function toggleMute() {
   muted = !muted
-  localStorage.setItem('chess_muted', muted ? '1' : '0')
+  try { localStorage.setItem('chess_muted', muted ? '1' : '0') } catch {}
   return muted
 }
 
