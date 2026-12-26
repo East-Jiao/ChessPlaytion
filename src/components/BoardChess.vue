@@ -1,5 +1,5 @@
 <script setup>
-// 国际象棋棋盘：优先使用 /img/chess/*.svg 贴图（Cburnett 标准），缺图自动回退 Unicode 字形
+// 国际象棋棋盘：使用本地双色 SVG 棋子，缺图自动回退 Unicode 字形
 import { computed, ref } from 'vue'
 import { session, ui, isMyTurn, sendAction } from '../state/store.js'
 import { GAMES } from '../games/registry.js'
@@ -171,8 +171,8 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
 }
 .piece.sel { background: radial-gradient(circle, rgba(232, 176, 75, 0.55), transparent 70%); }
 .piece img {
-  width: 88%; height: 88%;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+  width: 96%; height: 96%;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.3));
   pointer-events: none;
 }
 .glyph { font-size: calc(var(--board) * 0.085); line-height: 1; }

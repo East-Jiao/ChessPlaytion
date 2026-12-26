@@ -1,5 +1,12 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="45" height="45">
-  <path d="m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z" style="opacity:1; fill:#ffffff; fill-opacity:1; fill-rule:nonzero; stroke:#000000; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:miter; stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+ <linearGradient id="body"><stop stop-color="#ccb891"/><stop offset=".28" stop-color="#fffef6"/><stop offset=".66" stop-color="#fff8e4"/><stop offset="1" stop-color="#b8a686"/></linearGradient>
+ <linearGradient id="gold"><stop stop-color="#996328"/><stop offset=".35" stop-color="#ffe094"/><stop offset="1" stop-color="#b47528"/></linearGradient>
+</defs>
+<g fill="url(#body)" stroke="#44392a" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.2">
+ <path d="M25 31 A11 11 0 1 1 39 31 Q37 41 47 48H17Q27 41 25 31"/>
+ <rect x="21" y="31" width="22" height="5" rx="2.5" fill="url(#gold)"/>
+ <path d="M15 48H49L53 54V58H11V54Z"/>
+ <path d="M15 53H49" stroke="url(#gold)" stroke-width="2"/>
+</g>
 </svg>

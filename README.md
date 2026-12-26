@@ -86,4 +86,4 @@ location /ws {
 
 - `src/games/` 下的引擎由前后端共用。每个棋种的 AI 独立实现，统一在 `ai.js` 注册。
 - `server/rooms.mjs` 管理临时房间，`src/net/client.js` 负责连接与身份恢复。
-- 山景、棋种插画、飞行棋棋盘和标志为本项目绘制的 SVG。音效使用 Web Audio。国际象棋实战棋子沿用仓库内置的 [Cburnett 棋子图](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces)。
+- 山景、棋种插画、飞行棋棋盘和标志为本项目绘制的 SVG。音效使用 Web Audio。国际象棋的 12 枚棋子也采用自绘 SVG，保存在 `public/img/chess/`。

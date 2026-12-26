@@ -98,7 +98,8 @@ try {
       .lobby h1{font-size:140px}
       .lobby .english{font-size:20px}
       .lobby .land{height:580px}
-      .lobby .card{background:#fffdf6;border:1px solid #d4cbb7;box-shadow:0 12px 36px #41381c22}
+      .lobby .sun{transform-origin:475px 104px;transform:scaleY(.62)}
+      .lobby .deck .card[aria-pressed]{background:#fffdf6;border:1px solid #d4cbb7;box-shadow:0 12px 36px #41381c22}
       .lobby .card b{color:var(--ink)}
       .lobby:after{content:'同屏对弈   ·   三档 AI 挑战';white-space:pre;display:block;text-align:center;
         font:bold 28px var(--serif);letter-spacing:6px;margin-top:50px;color:var(--jade)}
