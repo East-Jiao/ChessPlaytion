@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { session, isMyTurn, sendAction } from '../state/store.js'
 import { FINISH, NAMES, quadrant, ring, legalPlanes, route } from '../games/flight/engine.js'
 
@@ -30,12 +30,28 @@ const pieces = computed(()=>state.value.planes.flatMap((row,n)=>row.map((p,i)=>{
     count:stack.length,hidden:stack.length && stack[0]!==i}
 })).filter(p=>!p.hidden))
 const hint = p => route(p,state.value.dice).at(-1)
+// 逐格沿环道飞行，再经过跳格和飞跃的每个落点。
+const board = ref(null)
+watch(()=>state.value?.lastMove, m=>{
+  if (!m || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const piece = board.value?.querySelector('[data-id="'+m.turn+'-'+m.plane+'"]')
+  if (!piece?.animate) return
+  const steps = [m.from]
+  if (m.from>=0) {
+    for(let p=m.from+1;p<=m.from+state.value.lastRoll;p++) steps.push(FINISH-Math.abs(FINISH-p))
+  } else steps.push(0)
+  steps.push(...m.path.slice(1))
+  piece.animate(steps.map(step=>{
+    const [x,y]=coords(m.turn,m.plane,step)
+    return {transform:'translate('+x+'px,'+y+'px)'}
+  }),{duration:Math.min(585,220+steps.length*48),easing:'ease-in-out'})
+},{flush:'post'})
 const dots = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]]
 </script>
 
 <template>
   <div class="flight board-frame">
-    <svg viewBox="0 0 640 640" aria-label="飞行棋棋盘">
+    <svg ref="board" viewBox="0 0 640 640" aria-label="飞行棋棋盘">
       <defs>
         <pattern id="sky" width="16" height="16" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="1.2" fill="#587981" opacity=".17"/>
@@ -62,10 +78,11 @@ const dots = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]]
             <path v-else d="M0-11 3-3 11-3 5 2 7 10 0 6-7 10-5 2-11-3-3-3Z"/>
           </g>
           <path :d="'M'+stops[20]+' Q470 335 '+stops[32]" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="6 6" opacity=".55"/>
+          <circle :cx="stops[20][0]" :cy="stops[20][1]" r="13" fill="currentColor"/>
           <use href="#aircraft" :transform="'translate('+stops[20]+') rotate(180) scale(.68)'" fill="white"/>
         </g>
       </g>
-      <g v-for="p in pieces" :key="p.seat+'-'+p.i" class="jet" :class="{ready:p.active&&isMyTurn()}"
+      <g v-for="p in pieces" :key="p.seat+'-'+p.i" :data-id="p.seat+'-'+p.i" class="jet" :class="{ready:p.active&&isMyTurn()}"
         :style="{transform:'translate('+p.x+'px,'+p.y+'px)', color:colors[p.seat-1]}"
         @click="p.active&&isMyTurn()&&sendAction({plane:p.i})">
         <circle v-if="p.active" r="20" fill="none" stroke="currentColor" stroke-width="3"/>
@@ -80,7 +97,7 @@ const dots = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]]
       {{ state.dice?'选飞机':'掷骰子' }}
     </button>
     <div class="controls">
-      <b :style="{color:colors[state.turn-1]}">{{ NAMES[state.turn-1] }}</b>
+      <b v-if="state.dice||!state.moves.length" :style="{color:colors[state.turn-1]}">{{ NAMES[state.turn-1] }}</b>
       <template v-if="state.dice">
         <button v-for="i in legal" :key="i" :disabled="!isMyTurn()" @click="sendAction({plane:i})">{{i+1}}号 · {{state.planes[state.turn-1][i]<0?'起飞':hint(state.planes[state.turn-1][i])===56?'到达':hint(state.planes[state.turn-1][i])}}</button>
       </template>

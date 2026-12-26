@@ -100,7 +100,7 @@ function applyLocal(action) {
   const st = session.state
   const r = engine().applyAction(toRaw(st), action)
   if (!r.ok) return toast(r.error,'error')
-  // 仅保存玩家决策前的局面。掷骰后的选机可以撤回，但不重掷点数。
+  // 仅保存玩家决策前的局面，撤销选机时恢复原点数。
   if (session.mode === 'local' || session.seat === st.turn) {
     ui.lastLocalStates.push(st)
     if (ui.lastLocalStates.length > 200) ui.lastLocalStates.shift()
@@ -143,6 +143,7 @@ export function leaveToLobby(keepSeat = false) {
   }
   disconnect()
   app.pending = false
+  ui.toasts = []
   app.view = 'lobby'
   Object.assign(session, blank())
   resetSelection()

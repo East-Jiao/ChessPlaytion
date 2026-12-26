@@ -44,7 +44,7 @@ const pines=Array.from({length:56},(_,i)=>{
     <g id="roof" fill="#193732"><path d="M-54 0 Q-19-4-3-24 L0-34 3-24 Q25-4 54 0 L60-5 54 4 34 8H-34L-54 4-60-5Z"/>
       <path d="M-47 1Q-12-1 0-23Q14 0 47 1M-22 2L0-22 22 2" fill="none" stroke="#f3ebd3" opacity=".55"/></g>
   </defs>
-  <circle cx="475" cy="104" r="52" fill="#d86d49" opacity=".83"/>
+  <circle class="sun" cx="475" cy="104" r="50" fill="#d86d49" opacity=".83"/>
   <path v-for="(d,i) in layers" :key="i" :d="d" fill="url(#wash)" :opacity="[.22,.36,.56,.87][i]"/>
   <g stroke="#213932" stroke-width="2.4" fill="none" class="birds">
     <path v-for="(p,i) in [[518,101,1],[563,89,.7],[549,128,.6],[605,100,.5],[580,118,.4]]" :key="i"
@@ -67,5 +67,5 @@ const pines=Array.from({length:56},(_,i)=>{
 .land{position:absolute;top:0;left:0;width:100%;height:clamp(330px,30vw,520px);pointer-events:none;z-index:-1}
 .birds{animation:glide 15s ease-in-out infinite alternate}
 @keyframes glide{to{transform:translate(54px,-14px)}}
-@media(max-width:760px){.land{height:240px;width:146%;left:-23%}}
+@media(max-width:760px){.sun{transform-origin:475px 104px;transform:scaleY(.7)}.land{height:240px;width:146%;left:-23%}}
 </style>

@@ -1,118 +1,40 @@
-/* ─────────── 棋阁 · 全局主题（深色棋房，参考线上对弈平台的沉静质感） ─────────── */
 :root {
-  --bg: #14171d;
-  --bg-soft: #1b2028;
-  --panel: rgba(255, 255, 255, 0.045);
-  --panel-strong: rgba(255, 255, 255, 0.085);
-  --line: rgba(255, 255, 255, 0.09);
-  --ink: #e9e5db;
-  --ink-dim: #98a0ac;
-  --accent: #e0a83e;
-  --accent-deep: #c98f2a;
-  --accent-soft: #ffdf8e;
-  --danger: #e05f4e;
-  --ok: #7fbf7f;
-  --radius: 16px;
+  --ink:#253d36;
+  --ink-dim:#626e66;
+  --jade:#26564b;
+  --accent:#b33d29;
+  --line:#ddd6c5;
+  --panel:#fffdf6;
+  --serif:"STKaiti","KaiTi","Kaiti SC","Songti SC","SimSun",serif;
+  font:15px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--ink);
+  background:#f5f2e9;
 }
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; }
-body {
-  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
-  color: var(--ink);
-  background:
-    radial-gradient(1100px 560px at 82% -140px, rgba(224, 168, 62, 0.11), transparent 62%),
-    radial-gradient(900px 520px at -140px 34%, rgba(110, 140, 200, 0.08), transparent 58%),
-    radial-gradient(1000px 620px at 50% 118%, rgba(224, 168, 62, 0.06), transparent 60%),
-    var(--bg);
-  overflow-x: hidden;
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(ellipse at 50% 10%,#fffdf6,transparent 70%),linear-gradient(#f5efe1,#f4f2e9 80%)}
+#app{position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top)}
+#app:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.88' filter='url(%23f)'/%3E%3C/svg%3E");background-size:180px}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #bf8234;outline-offset:3px}
+.btn{border:1px solid var(--line);color:var(--ink);background:#fffdf7;border-radius:10px;padding:10px 15px;transition:.18s}
+.btn:hover:not(:disabled){border-color:#a49b83;filter:brightness(.97)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.primary{color:white;background:linear-gradient(120deg,#c84e33,#ac3826);box-shadow:inset 0 1px #fff4,0 6px 14px #a7472f26;border:1px solid #a63824;font-weight:bold}
+.btn.danger{color:var(--accent)}
+.btn:disabled{opacity:.48}
+.board-frame{position:relative;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.toasts{position:fixed;top:calc(15px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:6px;z-index:101;pointer-events:none;width:max-content;max-width:92%}
+.toast{padding:12px 18px;background:var(--jade);color:white;border-radius:12px;text-align:center;box-shadow:0 6px 20px #20372e20}
+.toast.error{background:#9b3b2a}
+dialog,.veil>div{border:none;border-radius:18px;margin:auto;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #16332730;width:min(440px,90vw)}
+dialog section,.veil>div{padding:26px;display:grid;gap:20px}
+dialog[open]{animation:enter .3s}
+dialog h2{font:700 25px var(--serif)}
+dialog p{line-height:1.85}
+dialog::backdrop,.veil{background:#132c2866;backdrop-filter:blur(4px)}
+.veil{position:fixed;inset:0;display:grid;z-index:80;text-align:center}
+@keyframes enter{from{transform:translateY(10px);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
-#app { min-height: 100%; display: flex; flex-direction: column; }
-
-a { color: inherit; text-decoration: none; }
-button { font-family: inherit; cursor: pointer; }
-::selection { background: rgba(224, 168, 62, 0.35); }
-
-.btn {
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
-  color: var(--ink);
-  border-radius: 11px;
-  padding: 9px 16px;
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease, box-shadow 0.2s ease;
-}
-.btn:hover {
-  background: var(--panel-strong);
-  border-color: rgba(224, 168, 62, 0.5);
-  box-shadow: 0 6px 18px -10px rgba(224, 168, 62, 0.5);
-}
-.btn:active { transform: scale(0.97); }
-.btn.primary {
-  background: linear-gradient(160deg, #f2c566, #cf9430 78%);
-  border-color: rgba(255, 220, 140, 0.5);
-  color: #3c2f12;
-  font-weight: 700;
-  box-shadow: 0 10px 26px -12px rgba(220, 165, 40, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-.btn.primary:hover { filter: brightness(1.05); }
-.btn.danger { color: #ff9d8f; border-color: rgba(224, 95, 78, 0.4); }
-.btn.danger:hover { background: rgba(224, 95, 78, 0.13); box-shadow: none; }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-
-.input {
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  border-radius: 11px;
-  padding: 11px 14px;
-  font-size: 16px;
-  letter-spacing: 0.35em;
-  text-transform: uppercase;
-  outline: none;
-  width: 100%;
-  transition: border-color 0.2s ease;
-}
-.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(224, 168, 62, 0.15); }
-
-/* 顶部提示气泡 */
-.toasts {
-  position: fixed;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 100;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  pointer-events: none;
-}
-.toast {
-  background: rgba(26, 30, 37, 0.94);
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 9px 20px;
-  font-size: 13px;
-  letter-spacing: 0.05em;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.8);
-  animation: toastIn 0.25s ease;
-}
-.toast.error { border-color: rgba(224, 95, 78, 0.6); color: #ffb3a6; }
-.toast.win { border-color: rgba(224, 168, 62, 0.7); color: #ffd98c; }
-@keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } }
-
-/* 棋盘通用外框 */
-.board-frame {
-  border-radius: 12px;
-  position: relative;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* 滚动条 */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.13); border-radius: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
