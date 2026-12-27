@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zipSync, unzipSync } from 'fflate'
-import { loadEnv } from 'vite'
 
 const files = {}
 const dir = 'dist-toy'
@@ -24,7 +23,6 @@ for(const [,url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (!url.startsWith('./') || !output[url.slice(2)]) throw Error('不支持的静态资源路径 '+url)
 }
 mkdirSync('release',{recursive:true})
-const online = !!loadEnv('toy',process.cwd()).VITE_ROOM_URL?.trim()
-const target = 'release/qige-toy'+(online?'-online':'')+'.zip'
+const target = 'release/qige-toy.zip'
 writeFileSync(target,zip)
-console.log(target,Math.ceil(zip.length/1024)+' KiB',online?'已配置联机服务':'同屏 + AI 版')
+console.log(target,Math.ceil(zip.length/1024)+' KiB','本地 AI 挑战 + 150 关残局')
