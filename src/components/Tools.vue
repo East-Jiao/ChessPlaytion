@@ -1,7 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { isMuted, toggleMute } from '../sound.js'
-import { app } from '../state/store.js'
+import { app, session } from '../state/store.js'
 import { GAMES } from '../games/registry.js'
 
 const dialog = ref(null)
@@ -13,6 +13,16 @@ const tips = {
   gomoku: ['黑先白后，轮流在空交叉点落子。横、竖或斜线连续五颗及以上同色棋子即胜。','15 路自由规则，无禁手。棋盘放满仍无胜者则和棋。'],
   flight: ['每队 4 架，点击中央骰子，掷出 6 可起飞至起点或移动一架飞机。掷 6 后再掷，连续第三个 6 跳过本次行动。','沿箭头前进。落在同色环道格跳 4 格，起点和临近跑道的最后一格除外。直达飞机图案可沿虚线飞跃 12 格再跳 4 格，跳进入口则只飞跃。','每次落地会撞回该格的所有敌机。己方可叠放，每次只走一架。专属跑道安全，超过终点按余数折返。最先让 4 架都精确抵达星标的队伍获胜。'],
 }
+const trial = computed(()=>app.view==='levels' || session.mode==='puzzle')
+const guide = computed(()=>{
+  const key = app.selected
+  if (!trial.value) return tips[key]
+  const objective = key==='go'
+    ? '你执黑。红圈标出要提掉的白棋。每一手都要让这块白棋只剩一口气，或直接提掉它。'
+    : '你执'+GAMES[key].players[0]+'。每步都要将军，在规定步数内将死黑方。'+(key==='chess'?'残局不设王车易位权。':'困毙不算将死。')
+  return [objective,'只计算你走的步数，对手会自动应招。如果走法不能保证在限步内完成目标，可以在原位重试。',
+    '点击「提示」查看下一步，点击「悔棋」退回到上一步。通过后可任选其他关卡反复练习。']
+})
 </script>
 
 <template>
@@ -22,8 +32,8 @@ const tips = {
     </button>
     <button @click="dialog.showModal()"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法</button>
     <dialog ref="dialog" @click.self="dialog.close()">
-      <section><h2>{{ GAMES[app.selected].name }}玩法</h2>
-        <p v-for="tip in tips[app.selected]" :key="tip">{{tip}}</p>
+      <section><h2>{{ GAMES[app.selected].name }}{{trial?'闯关':'玩法'}}</h2>
+        <p v-for="tip in guide" :key="tip">{{tip}}</p>
         <button class="btn primary" @click="dialog.close()">知道了</button>
       </section>
     </dialog>

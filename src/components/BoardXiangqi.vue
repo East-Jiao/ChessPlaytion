@@ -7,15 +7,14 @@ import { pieceChar } from '../games/xiangqi/engine.js'
 
 const W = 9, H = 10
 const state = computed(() => session.state)
-const canAct = computed(() => !state.value.over && (session.mode === 'local' || isMyTurn()))
+const canAct = computed(() => isMyTurn())
 
-function sidePlayer(p) { return p[0] === 'r' ? 1 : 2 }
 
 function select(idx) {
   if (!canAct.value) return
   const st = state.value
   const p = st.board[idx]
-  const owned = p && (session.mode === 'local' ? sidePlayer(p) === st.turn : sidePlayer(p) === session.seat)
+  const owned = p && p[0] === 'r'
   if (owned) {
     if (ui.selected === idx) { ui.selected = -1; ui.targets = []; return }
     ui.targets = GAMES.xiangqi.engine.legalMovesFrom(st, idx)
@@ -105,6 +104,10 @@ for (const [x, y] of [[1, 2], [7, 2], [1, 7], [7, 7], [0, 3], [2, 3], [4, 3], [6
         :style="pointStyle(i - 1)"
       >{{ state.board[i - 1] ? pieceChar(state.board[i - 1]) : '' }}</div>
 
+      <template v-if="ui.hint">
+        <div class="mark hint-from" :style="pointStyle(ui.hint.from)"/>
+        <div class="mark hint-to" :style="pointStyle(ui.hint.to)"/>
+      </template>
       <!-- 合法落点 -->
       <div
         v-for="t in ui.targets" :key="'t' + t.to"

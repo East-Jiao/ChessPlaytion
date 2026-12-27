@@ -38,3 +38,7 @@ dialog::backdrop,.veil{background:#132c2866;backdrop-filter:blur(4px)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.board-frame .hint-from,.board-frame .hint-to{z-index:2;box-shadow:0 0 0 2px #fff5cb;pointer-events:none}
+.board-frame .hint-from{border:3px solid #086446}
+.board-frame .hint-to{border:3px dashed #086446;background:#deffa344}

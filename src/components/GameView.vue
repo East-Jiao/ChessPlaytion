@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, watch } from 'vue'
-import { session, game, wsStatus, myPlayerLabel, ready, isMyTurn, rematch, leaveToLobby, ui } from '../state/store.js'
+import { session, game, currentPuzzle, rematch, leaveToLobby, startPuzzle, showLevels, ui } from '../state/store.js'
+import { packs, objective } from '../puzzles/index.js'
 import { LEVELS } from '../games/ai.js'
 import BoardXiangqi from './BoardXiangqi.vue'
 import BoardChess from './BoardChess.vue'
@@ -10,25 +11,27 @@ import SidePanel from './SidePanel.vue'
 import Tools from './Tools.vue'
 
 const boards = { xiangqi:BoardXiangqi, chess:BoardChess, go:BoardGo, gomoku:BoardGo, flight:BoardFlight }
-const online = computed(()=>session.mode==='online')
+const trial = computed(()=>session.mode==='puzzle')
+const last = computed(()=>session.index+1===packs[session.gameKey]?.length)
 const state = computed(()=>session.state)
 const reviewing = ref(false)
 const leave = ref(null)
 const modeLabel = computed(() => {
-  if (session.mode === 'local') return '同屏对战'
-  if (online.value) return '房间 '+ session.code + ' · ' + myPlayerLabel()
-  return 'AI 对战 · ' + LEVELS.find(l => l.key === session.level)?.name
+  if (trial.value) return '第 '+(session.index+1)+' 关 · '+objective(session.gameKey,currentPuzzle().limit)
+  return 'AI 挑战 · ' + LEVELS.find(l => l.key === session.level)?.name
 })
 const status = computed(()=>{
   const s = state.value
+  if (trial.value) {
+    if (s.over) return '第 '+(session.index+1)+' 关通过'
+    if (ui.aiThinking) return '对手应招中…'
+    return '剩余 '+(currentPuzzle().limit-s.moves.length/2)+(session.gameKey==='go'?' 手':' 步')
+  }
   if (s.over) return game().players[s.winner-1] ? game().players[s.winner-1]+'获胜' : '和棋'
-  if (online.value && wsStatus.value!=='on') return '正在重连…'
-  if (!ready()) return '等待玩家 '+session.seats.filter(Boolean).length+'/'+session.seats.length
   if (ui.aiThinking) return 'AI 思考中…'
   const side = game().players[s.turn-1]
   if (s.phase==='mark') return side+'核对死子'
   const prefix = s.statusText ? s.statusText+' · ' : ''
-  if (online.value && isMyTurn()) return prefix+'轮到你了'
   return prefix + side + (session.gameKey==='flight' ? (s.dice?'选飞机':'掷骰子') : '行棋')
 })
 watch(()=>session.state?.over,()=>{ reviewing.value=false })
@@ -37,7 +40,8 @@ onMounted(()=>{
   window.scrollTo(0,0)
 })
 function back(){
-  if (!state.value.over && (online.value || state.value.moves.length)) leave.value.showModal()
+  if (trial.value) showLevels()
+  else if (!state.value.over && state.value.moves.length) leave.value.showModal()
   else leaveToLobby()
 }
 </script>
@@ -45,7 +49,7 @@ function back(){
 <template>
   <main class="gameview" :class="session.gameKey">
     <header>
-      <button class="back" @click="back"><span>‹</span> 大厅</button>
+      <button class="back" @click="back"><span>‹</span> {{trial?'选关':'大厅'}}</button>
       <h1>{{game().name}}</h1>
       <Tools/>
     </header>
@@ -60,11 +64,12 @@ function back(){
           <div v-if="state.over && !reviewing" class="over-mask">
             <div class="result">
               <h2>{{status}}</h2>
-              <p v-if="status!==state.resultText">{{state.resultText}}</p>
+              <p v-if="!trial && status!==state.resultText">{{state.resultText}}</p>
               <button class="btn" @click="reviewing=true">查看棋盘</button>
-              <button class="btn primary" :disabled="!ready()||session.votes.includes(session.seat)" @click="rematch">
-                {{online && session.votes.includes(session.seat)?'等待其他玩家':'再来一局'}}
+              <button v-if="trial" class="btn primary" @click="last ? showLevels() : startPuzzle(session.index+1)">
+                {{last?'返回选关':'下一关'}}
               </button>
+              <button v-else class="btn primary" @click="rematch">再来一局</button>
             </div>
           </div>
         </Transition>
@@ -73,7 +78,7 @@ function back(){
     </div>
     <dialog ref="leave"><section>
       <h2>返回大厅？</h2>
-      <p>{{online?'离开会释放你的座位，其他玩家可以加入。':'本局进度将丢失。'}}</p>
+      <p>本局进度将丢失。</p>
       <button class="btn" @click="leave.close()">继续对弈</button>
       <button class="btn primary" @click="leaveToLobby()">返回大厅</button>
     </section></dialog>
@@ -89,7 +94,7 @@ h1{font:700 29px var(--serif);letter-spacing:.09em;position:absolute;left:50%;tr
 .back{gap:8px;background:var(--panel);padding:0 15px;border-radius:30px;border:1px solid #d6cebd;height:40px}
 .back span{font:28px Georgia}
 .bar{padding:14px 0;margin:10px 0 4px;border-top:1px solid #d7d1c2;color:var(--ink-dim)}
-.bar b{color:var(--jade)}
+.bar b{color:var(--jade);flex-shrink:0}.bar{gap:8px}
 .bar b:before{content:'';display:inline-block;width:9px;height:9px;background:var(--accent);border-radius:50%;margin-right:8px}
 .think:before{animation:blink .56s alternate infinite}
 @keyframes blink{to{opacity:.25}}

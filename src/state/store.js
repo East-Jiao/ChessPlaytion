@@ -1,18 +1,19 @@
 import { reactive, toRaw } from 'vue'
-import { GAMES, playersReady } from '../games/registry.js'
+import { GAMES } from '../games/registry.js'
 import { AI } from '../games/ai.js'
-import { connect, send, disconnect, wsStatus } from '../net/client.js'
+import { packs, initial, step, suggestion } from '../puzzles/index.js'
+import { unpack } from '../puzzles/position.js'
+import { markCleared } from './progress.js'
 import { play } from '../sound.js'
 
-export { wsStatus }
-export const app = reactive({ view: 'lobby', pending: false, selected: 'xiangqi' })
+export const app = reactive({ view: 'lobby', selected: 'xiangqi' })
 const blank = () => ({
   gameKey:'', mode:null, options:{}, level:'normal', state:null, seat:0,
-  code:'', revision:0, seats:[], votes:[],
+  index:0,
 })
 export const session = reactive(blank())
 export const ui = reactive({
-  selected:-1, targets:[], lastLocalStates:[], toasts:[], promoFor:null, aiThinking:false,
+  selected:-1, targets:[], lastLocalStates:[], toasts:[], promoFor:null, aiThinking:false, hint:null, feedback:'',
 })
 
 let toastSeq = 0
@@ -24,27 +25,25 @@ export function toast(text, kind = 'info') {
 }
 export const game = () => GAMES[session.gameKey]
 export const engine = () => game()?.engine
-export const myPlayerLabel = () => game()?.players[session.seat - 1] ?? ''
-export const ready = () => session.mode !== 'online' ||
-  (wsStatus.value === 'on' && playersReady(session.seats, session.state))
-export const canRematch = () => ready() && session.seats.every(Boolean)
+export const currentPuzzle = () => packs[session.gameKey]?.[session.index]
 
 export function isMyTurn() {
   const st = session.state
-  return !!st && !st.over && !ui.aiThinking && ready() &&
-    (session.mode === 'local' || st.turn === session.seat)
+  return !!st && !st.over && !ui.aiThinking && st.turn === session.seat
 }
 
 function resetSelection() {
   ui.selected = -1
   ui.targets = []
   ui.promoFor = null
+  ui.hint = null
+  ui.feedback = ''
 }
 function setState(state, silent = false) {
   session.state = state
   resetSelection()
   if (silent) return
-  if (state.over) play(!state.winner ? 'move' : session.mode === 'local' || state.winner === session.seat ? 'win' : 'lose')
+  if (state.over) play(!state.winner ? 'move' : state.winner === session.seat ? 'win' : 'lose')
   else if (state.statusText === '将军') play('check')
   else if (state.lastCaptures?.length) play('capture')
   else if (state.lastMove != null) play(['go','gomoku'].includes(session.gameKey) ? 'stone' : 'move')
@@ -84,118 +83,81 @@ function scheduleAI() {
   }, key === 'flight' ? 650 : 330)
 }
 
-function begin(gameKey, options, mode) {
+function begin(gameKey, options, mode, index=0) {
   stopAI()
-  disconnect()
-  app.pending = false
-  Object.assign(session,blank(),{gameKey, options, mode, level:options.level ?? 'normal', seat:mode === 'ai'?1:0})
-  setState(engine().createState(options), true)
+  Object.assign(session,blank(),{gameKey,options,mode,index,level:options.level ?? 'normal',seat:1})
+  const state = mode==='puzzle' ? initial(gameKey,index) : engine().createState(options)
+  setState(state,true)
   ui.lastLocalStates = []
+  ui.toasts = []
   app.selected = gameKey
   app.view = 'game'
+  window.scrollTo(0,0)
 }
-export const startLocal = (key,opts={}) => begin(key,opts,'local')
+
 export const startAI = (key,opts={}) => begin(key,opts,'ai')
+export const startPuzzle = index => begin(app.selected,{},'puzzle',index)
 
 function applyLocal(action) {
-  const st = session.state
-  const r = engine().applyAction(toRaw(st), action)
-  if (!r.ok) return toast(r.error,'error')
-  // 仅保存玩家决策前的局面，撤销选机时恢复原点数。
-  if (session.mode === 'local' || session.seat === st.turn) {
-    ui.lastLocalStates.push(st)
-    if (ui.lastLocalStates.length > 200) ui.lastLocalStates.shift()
+  const {state,gameKey,index,mode}=session
+  const r = mode==='puzzle'
+    ? step(gameKey,index,toRaw(state),action)
+    : engine().applyAction(toRaw(state),action)
+  if (!r.ok) {
+    resetSelection()
+    if (mode==='puzzle') ui.feedback = r.error
+    else toast(r.error,'error')
+    return
+  }
+  if (state.turn===session.seat) {
+    ui.lastLocalStates.push(state)
+    if (ui.lastLocalStates.length>200) ui.lastLocalStates.shift()
   }
   setState(r.state)
-  scheduleAI()
+  if (mode!=='puzzle') return scheduleAI()
+  if (r.state.over) {
+    markCleared(gameKey,index)
+  } else if (r.state.turn===2) {
+    ui.aiThinking=true
+    const current=session.state
+    aiTimer=setTimeout(()=>{
+      if (session.state!==current) return
+      ui.aiThinking=false
+      applyLocal(unpack(current.paths[0][0]))
+    },520)
+  }
+}
+
+export function requestHint() {
+  if (session.mode!=='puzzle' || !isMyTurn()) return
+  resetSelection()
+  ui.hint=suggestion(session.gameKey,toRaw(session.state))
 }
 
 export function undoLocal() {
-  if (session.mode === 'online' || !ui.lastLocalStates.length) return
+  if (!ui.lastLocalStates.length) return
   stopAI()
-  setState(ui.lastLocalStates.pop(), true)
-  toast('已悔棋')
+  setState(ui.lastLocalStates.pop(),true)
+  if (session.mode!=='puzzle') toast('已悔棋')
 }
 
 export function sendAction(action) {
-  if (!session.state || session.state.over) return
-  if (session.mode === 'online') {
-    if (ready() && (isMyTurn() || action.resign)) send({type:'action', action, revision:session.revision})
-  } else if (isMyTurn()) applyLocal(action)
-}
-export function rematch() {
-  if (session.mode === 'online') {
-    if (canRematch()) send({type:'rematch',revision:session.revision})
-  } else begin(session.gameKey,session.options,session.mode)
+  if (isMyTurn()) applyLocal(action)
 }
 
-const storageKey = 'chess_room:' + location.pathname
-function save(info) {
-  try {
-    if (info) sessionStorage.setItem(storageKey,JSON.stringify(info))
-    else sessionStorage.removeItem(storageKey)
-  } catch { /* 隐私模式仍支持当前页面断线恢复 */ }
+export function rematch() {
+  begin(session.gameKey,session.options,session.mode,session.index)
 }
-export function leaveToLobby(keepSeat = false) {
+
+function exit(view) {
   stopAI()
-  if (session.mode === 'online' && keepSeat !== true) {
-    send({type:'leave'})
-    save(null)
-  }
-  disconnect()
-  app.pending = false
   ui.toasts = []
-  app.view = 'lobby'
+  app.view = view
   Object.assign(session, blank())
   resetSelection()
   ui.lastLocalStates = []
-  document.title = '棋阁 · 对弈大厅'
+  document.title = view==='levels' ? '棋阁 · 残局闯关' : '棋阁 · 对弈大厅'
+  window.scrollTo(0,0)
 }
-
-function receive(m) {
-  if (m.type === 'error') return toast(m.message,'error')
-  if (m.type === 'init') {
-    const {seat,code,secret,gameKey,options} = m
-    save({seat,code,secret})
-    Object.assign(session,{seat,code,gameKey,options,mode:'online'})
-    ui.lastLocalStates = []
-    app.selected = gameKey
-    app.pending = false
-    app.view = 'game'
-    if (m.resumed) toast('已恢复对局')
-  }
-  if (m.seats) session.seats = m.seats
-  if (m.votes) session.votes = m.votes
-  if (m.state) {
-    session.revision = m.revision
-    setState(m.state,m.type === 'init' || m.reset)
-    if (m.reset) toast('新对局开始')
-  }
-}
-function requestRoom(request) {
-  if (app.pending) return
-  app.pending = true
-  connect(request,receive,(message,keepSeat) => {
-    if (!keepSeat) save(null)
-    leaveToLobby(true)
-    toast(message,'error')
-  })
-}
-export const createRoom = (game,options={}) => requestRoom({type:'create',game,options})
-export function joinRoom(code) {
-  const clean = code.trim().toUpperCase()
-  if (!/^[A-Z0-9]{4}$/.test(clean)) return toast('请输入 4 位房间码','error')
-  requestRoom({type:'join',code:clean})
-}
-export function restoreRoom() {
-  const url = new URL(location.href)
-  const code = url.searchParams.get('room')?.toUpperCase()
-  let saved
-  try { saved = JSON.parse(sessionStorage.getItem(storageKey)) } catch {}
-  if (code) {
-    url.searchParams.delete('room')
-    try { history.replaceState(history.state,'',url) } catch {}
-    if (code !== saved?.code) return joinRoom(code)
-  }
-  if (saved?.secret) requestRoom({...saved,type:'join'})
-}
+export const showLevels = () => exit('levels')
+export const leaveToLobby = () => exit('lobby')
