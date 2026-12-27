@@ -228,11 +228,19 @@ export function legalMovesFrom(state, from) {
 
 export function serverTurn(state) { return state.turn }
 
+export { inCheck as checked }
 function inCheck(state, player) {
   const s = sideOf(player)
   const k = kingIdx(state.board, s)
   if (k < 0) return false
   return attacked(state.board, k % W, (k / W) | 0, other(player))
+}
+
+export function givesCheck(state, move) {
+  const board = state.board.slice()
+  board[move.to] = board[move.from]
+  board[move.from] = null
+  return inCheck({ board }, other(state.turn))
 }
 
 /** 中文纵线记谱 */

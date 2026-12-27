@@ -1,7 +1,7 @@
 <script setup>
 // 围棋 / 五子棋棋盘（路数自适应）：木纹底 + 星位 + 落子 + 数子标注
 import { computed } from 'vue'
-import { session, isMyTurn, sendAction } from '../state/store.js'
+import { session, currentPuzzle, ui, isMyTurn, sendAction } from '../state/store.js'
 import { GAMES } from '../games/registry.js'
 
 const props = defineProps({ gameKey: { type: String, required: true } })
@@ -12,7 +12,7 @@ const isGo = computed(() => props.gameKey === 'go')
 
 const canAct = computed(() => {
   if (!state.value || state.value.over) return false
-  return session.mode === 'local' || isMyTurn()
+  return isMyTurn()
 })
 
 const PADDING = 0.55
@@ -110,6 +110,8 @@ const winSet = computed(() => new Set(state.value.winLine ?? []))
       :style="posStyle(i - 1)"
     />
 
+    <span v-if="session.mode==='puzzle' && !state.over" class="marked" :style="posStyle(currentPuzzle().target)" />
+    <span v-if="ui.hint" class="solve-hint" :style="posStyle(ui.hint.at)" />
     <!-- 提子标记 -->
     <span
       v-for="i in (state.lastCaptures || [])" :key="'cap' + i"
@@ -209,4 +211,7 @@ const winSet = computed(() => new Set(state.value.winLine ?? []))
 }
 .stone.last{animation:drop .27s ease-out}
 @keyframes drop{from{opacity:.65;transform:translate(-50%,-78%) scale(1.24)}}
+.marked,.solve-hint{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;pointer-events:none}
+.marked{width:5.8%;border:3px solid #bf321f;box-shadow:0 0 0 1px #fff9}
+.solve-hint{width:8%;background:#d7ffac9e;border:3px dashed #154f3e}
 </style>

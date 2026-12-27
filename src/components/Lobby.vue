@@ -2,33 +2,20 @@
 import { ref, computed } from 'vue'
 import { GAMES, GAME_KEYS } from '../games/registry.js'
 import { LEVELS } from '../games/ai.js'
-import { app, startLocal, startAI, createRoom, joinRoom, leaveToLobby } from '../state/store.js'
-import { roomEnabled } from '../net/client.js'
+import { app, startAI, showLevels } from '../state/store.js'
+import { cleared } from '../state/progress.js'
 import PieceArt from './PieceArt.vue'
 import Landscape from './Landscape.vue'
 import Tools from './Tools.vue'
 
-const mode = ref('ai')
 const size = ref(19)
 const count = ref(2)
 const level = ref('normal')
-const code = ref('')
 const options = computed(()=>app.selected==='go'?{size:size.value}:app.selected==='flight'?{count:count.value}:{})
-const modes = [
-  ['ai','AI 对战','M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 3V7M8 12V15M16 12V15M1 12V15M23 12V15'],
-  ['local','同屏对战','M15 21V19A6 5 0 0 0 2 19V21M12 7A3.5 3.5 0 1 1 5 7A3.5 3.5 0 1 1 12 7M16 4Q22 7 16 11M17 14Q22 15 22 21'],
-  ['online','在线房间','M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M2 12H22M12 2Q3 12 12 22Q21 12 12 2'],
-]
-const tabs = roomEnabled ? modes : modes.slice(0,2)
-function start(){
-  if(mode.value==='ai') startAI(app.selected,{...options.value,level:level.value})
-  else if(mode.value==='local') startLocal(app.selected,options.value)
-  else createRoom(app.selected,options.value)
-}
 </script>
 
 <template>
-  <main class="lobby" :aria-busy="app.pending">
+  <main class="lobby">
     <Landscape/>
     <header>
       <Tools/>
@@ -46,12 +33,7 @@ function start(){
       </button>
     </div>
     <section class="setup">
-      <nav aria-label="对战方式">
-        <button v-for="[key,label,icon] in tabs" :key="key" :aria-pressed="mode===key" @click="mode=key">
-          <svg viewBox="0 0 24 24"><path :d="icon"/></svg>{{label}}
-        </button>
-      </nav>
-      <div class="settings" :key="mode">
+      <div class="settings">
         <div class="options">
           <div class="option" v-if="app.selected==='flight' || app.selected==='go'">
             <template v-if="app.selected==='flight'">
@@ -63,24 +45,27 @@ function start(){
               <button v-for="n in [9,13,19]" :key="n" :aria-pressed="size===n" @click="size=n">{{n}} 路</button>
             </template>
           </div>
-          <div v-if="mode==='ai'" class="option levels">
+          <div class="option levels">
             <label>AI 难度</label>
             <button v-for="(l,i) in LEVELS" :key="l.key" :title="l.hint" :aria-pressed="level===l.key" @click="level=l.key">
               <span class="bars" aria-hidden="true"><i v-for="n in 3" :key="n" :style="{height:(4*n+1)+'px',opacity:n<=i+1?1:.22}"/></span>
               {{l.name}}
             </button>
           </div>
-          <p v-else-if="mode==='local'">{{options.count||2}} 位玩家使用同一台设备，轮流操作。</p>
-          <p v-else>将 4 位房间码发给好友，满 {{options.count||2}} 人开局。</p>
         </div>
-        <button class="btn primary start" @click="start">{{mode==='online'?'创建房间':'开始对弈'}}<svg viewBox="0 0 24 24"><path d="M3 12H21M14 5L21 12L14 19"/></svg></button>
+        <div class="entrances">
+          <button class="btn primary start" @click="startAI(app.selected,{...options,level})">
+            <svg viewBox="0 0 24 24"><path d="M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 3V7M8 12V15M16 12V15M1 12V15M23 12V15"/></svg>
+            AI 挑战
+          </button>
+          <button v-if="cleared[app.selected]" class="btn start trials" @click="showLevels">
+            <svg viewBox="0 0 24 24"><path d="M5 22V3M5 4Q9 1 13 4T21 4V15Q17 18 13 15T5 15"/></svg>
+            残局闯关
+            <small>{{cleared[app.selected].length}}/50</small>
+          </button>
+        </div>
       </div>
-      <form v-if="mode==='online'" @submit.prevent="joinRoom(code)">
-        <input v-model="code" aria-label="房间码" placeholder="输入房间码" maxlength="4" autocomplete="off" @input="code=$event.target.value.replace(/[^a-z0-9]/ig,'').toUpperCase()"/>
-        <button class="btn">加入房间</button>
-      </form>
     </section>
-    <div v-if="app.pending" class="veil"><div>正在连接房间… <button class="btn" @click="leaveToLobby()">取消</button></div></div>
   </main>
 </template>
 
@@ -104,16 +89,14 @@ h1 img{position:absolute;right:-.29em;top:.09em;width:.28em;transform:rotate(8de
 .card b{display:block;font:700 clamp(19px,1.95vw,28px)/1.3 var(--serif);letter-spacing:.06em;margin:9px 0 4px}
 .en{font-size:11px;letter-spacing:.16em;text-transform:uppercase}
 .tick{position:absolute;top:12px;right:12px;color:white;display:grid;place-items:center;background:var(--accent);border-radius:50%;width:23px;height:23px;animation:enter .25s}
-:is(.tick,nav,.start) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+:is(.tick,.start) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .tick svg{width:72%;stroke-width:2.6}
 .setup{margin:28px auto 0;padding:0 34px;animation:enter .5s .23s backwards}
-nav{display:flex;gap:36px;border-bottom:1px solid var(--line)}
-nav button{padding:21px 5px 17px;display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;color:var(--ink-dim);position:relative}
-nav button[aria-pressed=true]{color:var(--accent)}
-nav button[aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:4px;background:currentColor;animation:grow .28s}
-@keyframes grow{from{transform:scaleX(.4)}}
-nav svg,.start svg{width:21px}
-.settings,.option,.option button,.start,form{display:flex;align-items:center}
+.entrances{display:flex;gap:14px;align-items:stretch}
+.start svg{width:21px;flex-shrink:0}
+.start.trials{color:var(--jade);background:#f1f6ee;border:1px solid #96ad99}
+.trials small{font:600 13px Georgia,serif;letter-spacing:.03em}
+.settings,.option,.option button,.start{display:flex;align-items:center}
 .settings{padding:26px 0;gap:20px;justify-content:space-between;animation:enter .28s}
 .options{display:grid;gap:14px}
 .option{gap:10px}
@@ -123,16 +106,19 @@ nav svg,.start svg{width:21px}
 .option button[aria-pressed=true]{color:#fbf8ec;background:var(--jade);border-color:var(--jade)}
 .bars{display:flex;gap:2px;align-items:flex-end}
 .bars i{width:3px;background:currentColor;border-radius:1px}
-.start{font:700 20px var(--serif);letter-spacing:.09em;justify-content:center;gap:24px;min-height:55px;width:24%;min-width:186px}
+.start{font:700 20px var(--serif);letter-spacing:.09em;justify-content:center;gap:10px;min-height:56px;min-width:185px}
 .start svg{transition:transform .25s}
 .start:hover svg{transform:translateX(6px)}
-form{border-top:1px dashed var(--line);padding:18px 0;gap:10px}
-input{border:1px solid var(--line);border-radius:9px;background:#fffef9;padding:10px 16px;font-size:16px;min-width:0;width:190px;letter-spacing:.16em}
+@media(max-width:1030px){
+.settings{flex-direction:column;gap:18px}
+.options,.entrances{width:100%}
+.start{flex:1}
+.option button{flex:1}
+}
 @media(max-width:800px){
 .lobby{width:93vw}
 .setup{padding:0 20px}
 .option button{padding:10px 12px;min-width:74px}
-nav{justify-content:space-around;gap:6px}
 }
 @media(max-width:660px){
 header{height:150px}
@@ -149,15 +135,14 @@ h1{font-size:54px;margin-top:33px}
 .setup{margin-top:16px;padding:0 14px}
 .settings{flex-direction:column;gap:16px;padding:17px 0}
 .options,.start{width:100%}
-.start{font-size:18px;min-height:47px}
-nav button{font-size:14px;padding:15px 0;gap:5px}
-nav svg{width:17px}
+.entrances{gap:9px}
+.start{font-size:17px;letter-spacing:0;min-height:49px;min-width:0;padding:10px 3px;gap:6px}
+.start svg{width:17px}
+.trials small{font-size:11px}
 .option{gap:6px}
 .option label{font-size:13px;margin:0;min-width:55px}
 .option button{flex:1;min-width:0;font-size:14px;gap:5px;padding:10px 0}
 .bars{gap:1px}
-form{justify-content:center}
-input{width:55%}
 }
-@media(max-width:360px){.bars,nav svg{display:none}}
+@media(max-width:360px){.bars,.trials svg{display:none}}
 </style>

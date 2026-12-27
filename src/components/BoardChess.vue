@@ -4,9 +4,8 @@ import { computed, ref } from 'vue'
 import { session, ui, isMyTurn, sendAction } from '../state/store.js'
 import { GAMES } from '../games/registry.js'
 
-const base = import.meta.env.BASE_URL
 const state = computed(() => session.state)
-const canAct = computed(() => !state.value.over && (session.mode === 'local' || isMyTurn()))
+const canAct = computed(() => isMyTurn())
 
 const PIECE_NAME = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' }
 const GLYPH = {
@@ -28,7 +27,7 @@ function select(i) {
   if (!canAct.value) return
   const st = state.value
   const p = st.board[i]
-  const owned = p && (session.mode === 'local' ? (p[0] === 'w' ? 1 : 2) === st.turn : (p[0] === 'w' ? 1 : 2) === session.seat)
+  const owned = p && p[0] === 'w'
   if (owned) {
     if (ui.selected === i) { ui.selected = -1; ui.targets = []; return }
     ui.targets = GAMES.chess.engine.legalMovesFrom(st, i)
@@ -106,6 +105,10 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
       :style="coordStyle(t.to)"
     />
 
+    <template v-if="ui.hint">
+      <div class="hl hint-from" :style="coordStyle(ui.hint.from)"/>
+      <div class="hl hint-to" :style="coordStyle(ui.hint.to)"/>
+    </template>
     <!-- 升变选择 -->
     <div v-if="ui.promoFor" class="promo-mask" @click.self="ui.promoFor = null">
       <div class="promo">
@@ -114,7 +117,7 @@ const showRanks = [8, 7, 6, 5, 4, 3, 2, 1]
           <button v-for="o in PROMOS" :key="o.p" class="opt" @click="choosePromo(o.p)">
             <img
               v-if="!brokenPromo[o.p]"
-              :src="`${base}img/chess/${state.turn === 1 ? 'white' : 'black'}-${PIECE_NAME[o.p.toUpperCase()]}.svg`"
+              :src="imgSrc((state.turn===1?'w':'b') + o.p.toUpperCase())"
               :alt="o.label"
               @error="onPromoImgError(o.p)"
             />
